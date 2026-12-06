@@ -23,6 +23,43 @@ static uint32_t s_tick_period_ns = 0U;
 /* Position in the major frame. Avoids a 64-bit modulo on every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
 
+/* Return the partition at the current frame position, then advance it. */
+static maxrtos_status_t take_frame_position(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_id_t * out_partition_id )
+{
+    maxrtos_status_t const status = maxrtos_frame_partition_at_tick(
+        sched, s_frame_tick, out_partition_id );
+
+    s_frame_tick++;
+
+    if( ( sched != NULL ) &&
+        ( s_frame_tick >= sched->major_frame_length_ticks ) )
+    {
+        s_frame_tick = 0U;
+    }
+
+    return status;
+}
+
+maxrtos_status_t maxrtos_kernel_dispatch_first(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_table_t * table,
+    maxrtos_process_id_t * out_next_id )
+{
+    maxrtos_status_t status;
+    maxrtos_partition_id_t partition_id;
+
+    status = take_frame_position( sched, &partition_id );
+
+    if( status == MAXRTOS_OK )
+    {
+        status = maxrtos_partition_dispatch( table, partition_id, out_next_id );
+    }
+
+    return status;
+}
+
 maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_frame_schedule_t const * sched,
     maxrtos_partition_table_t * table,
@@ -31,17 +68,8 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_status_t status;
     maxrtos_partition_id_t active_partition_id;
 
-    status = maxrtos_frame_partition_at_tick(
-        sched, s_frame_tick, &active_partition_id );
-
+    status = take_frame_position( sched, &active_partition_id );
     s_now += ( maxrtos_time_t ) s_tick_period_ns;
-    s_frame_tick++;
-
-    if( ( sched != NULL ) &&
-        ( s_frame_tick >= sched->major_frame_length_ticks ) )
-    {
-        s_frame_tick = 0U;
-    }
 
     /* The scans below walk the whole process pool, so they run only when a
      * timeout, release or deadline can actually be due. */

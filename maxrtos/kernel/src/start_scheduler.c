@@ -34,7 +34,7 @@ maxrtos_status_t maxrtos_kernel_start_scheduler(
             maxrtos_kernel_tick_reset();
             maxrtos_kernel_rearm_all_timing();
 
-            status = maxrtos_kernel_on_tick(
+            status = maxrtos_kernel_dispatch_first(
                 frame_schedule, partition_table, &first_id );
 
             if( status == MAXRTOS_OK )

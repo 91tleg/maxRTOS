@@ -37,6 +37,17 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_process_id_t * out_next_id );
 
 /**
+ * @brief Dispatch the first slot of the major frame without advancing the
+ *        time. For scheduler start.
+ *
+ * Parameters and return values are those of maxrtos_kernel_on_tick().
+ */
+maxrtos_status_t maxrtos_kernel_dispatch_first(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_table_t * table,
+    maxrtos_process_id_t * out_next_id );
+
+/**
  * @brief Set the length of one tick. Call before the scheduler starts.
  *
  * It must match the period of the timer that calls
