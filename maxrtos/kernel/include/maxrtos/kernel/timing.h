@@ -3,7 +3,7 @@
  * @brief Periodic release and deadline supervision (ARINC 653 PERIOD and
  *        TIME_CAPACITY).
  *
- * A process with a period is released every `period` ticks. Its time
+ * A process with a period is released every `period` nanoseconds. Its time
  * capacity is a deadline: measured from the start of the current release,
  * it is the wall-clock time by which the process must complete the release
  * by calling maxrtos_periodic_wait(). It is not a CPU budget: a process
@@ -117,11 +117,9 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
 /**
  * @brief Block a process for a duration.
  *
- * The process becomes READY again on the first tick at which the kernel time
- * reaches its value at the call plus delay, the same rule as an IPC timeout. A
- * delay of 0 returns MAXRTOS_OK without blocking; the caller (the architecture
- * layer) then gives way to its equal-priority peers. While the process waits
- * the partition's other processes run, or the CPU idles.
+ * Wakes as an IPC timeout would (maxrtos_kernel_time_after()). A delay of 0
+ * returns MAXRTOS_OK without blocking, and the architecture layer then yields
+ * to equal-priority peers.
  *
  * @param[in,out] table
  *     Partition table.

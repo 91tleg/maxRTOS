@@ -48,9 +48,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     if( maxrtos_kernel_timing_is_due( s_now ) )
     {
         /* Resume processes whose timed IPC wait has expired before choosing
-         * what to run, so a timed-out process can run in its own slot. A
-         * wait started at time T expires on the first tick at which the time
-         * reaches T + timeout. */
+         * what to run, so a timed-out process can run in its own slot. */
         ( void ) maxrtos_ipc_expire_timeouts( table, s_now );
 
         /* Periodic releases first, so a process released at this tick is
@@ -76,8 +74,12 @@ maxrtos_status_t maxrtos_kernel_time_after(
     maxrtos_time_t * out_wake_time )
 {
     maxrtos_status_t status;
+    maxrtos_time_t from_next_tick;
 
     status = MAXRTOS_ERR_INVALID_ARG;
+
+    /* Counting from the next tick keeps a wait from ending early. */
+    from_next_tick = ( timeout > 0 ) ? ( maxrtos_time_t ) s_tick_period_ns : 0;
 
     if( ( out_wake_time != NULL ) && ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
@@ -87,13 +89,13 @@ maxrtos_status_t maxrtos_kernel_time_after(
         {
             *out_wake_time = MAXRTOS_TIME_NONE;
         }
-        else if( timeout >= ( MAXRTOS_TIME_NONE - s_now ) )
+        else if( timeout >= ( MAXRTOS_TIME_NONE - s_now - from_next_tick ) )
         {
             status = MAXRTOS_ERR_OVERFLOW;
         }
         else
         {
-            *out_wake_time = s_now + timeout;
+            *out_wake_time = s_now + from_next_tick + timeout;
         }
     }
 

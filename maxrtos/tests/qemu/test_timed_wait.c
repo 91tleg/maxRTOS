@@ -1,17 +1,12 @@
 /**
  * @file test_timed_wait.c
- * @brief maxrtos_timed_wait() blocks the caller for the delay and no longer,
- *        gives the CPU to the rest of the partition meanwhile, and
- *        maxrtos_get_time() reads a counter that only moves forward.
+ * @brief maxrtos_timed_wait() and maxrtos_get_time().
  *
- * control_main waits a short and a long delay in turn and measures each wait
- * with maxrtos_get_time(). It must never come back early, and never later than
- * the delay plus one major frame (its partition may be off when the wait ends).
- * The short delay usually ends inside the partition's slot, so it is the one
- * that notices a wake-up a tick early; the long one spans several frames.
- * control_aux counts: if the waiter held the CPU it would starve. In the
- * application partition one process checks that a delay of 0 returns at once
- * and an infinite delay is rejected, the other that the time never goes back.
+ * control_main: short and long waits are never early, nor later than the delay
+ * plus a major frame.
+ * control_aux: runs while control_main waits.
+ * application_main: a delay of 0 returns at once; an infinite one is rejected.
+ * application_aux: the time never goes back.
  */
 
 #include "harness.h"
@@ -58,7 +53,8 @@ static void control_main( void * arg )
 
         elapsed = maxrtos_get_time() - before;
 
-        if( elapsed < delay )
+        /* The tick the call fell in does not count. */
+        if( elapsed < ( delay + EMU_TICKS( 1U ) ) )
         {
             EMU_RES[ C_TOO_SHORT ]++;
         }

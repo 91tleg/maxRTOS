@@ -6,8 +6,7 @@
  * maxrtos_process_set_timing() (maxrtos/kernel/timing.h) after creating it;
  * the generated header supplies PROCESS_PERIOD_NS_<name> and
  * PROCESS_TIME_CAPACITY_NS_<name>. Then call maxrtos_periodic_wait() at the
- * end of every release. maxrtos_timed_wait() waits for a duration and
- * maxrtos_get_time() reads the time. Times are in nanoseconds.
+ * end of every release. Times are in nanoseconds.
  */
 
 #ifndef MAXRTOS_TIMING_H
@@ -33,12 +32,9 @@ maxrtos_status_t maxrtos_periodic_wait( void );
 /**
  * @brief Wait for a duration.
  *
- * Blocks the calling process until maxrtos_get_time() has advanced by at
- * least delay. The time moves in whole ticks, so a delay is rounded up to
- * ticks. The call falls somewhere inside a tick, so the real time waited can
- * be up to one tick less than that. While the process waits the CPU runs the
- * partition's other processes, or idles. The process runs again once it is
- * READY and its partition's slot is on.
+ * Blocks the calling process for at least delay, counted from the next tick
+ * and rounded up to whole ticks, as IPC timeouts are. A tick that is due but
+ * not yet handled at the call counts, so the wait can be that much shorter.
  *
  * A delay of 0 does not wait. It is a rescheduling point: READY processes of
  * the same priority run first, and the caller goes behind them, exactly as
