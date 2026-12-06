@@ -270,9 +270,9 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
 
         if( ( status == MAXRTOS_ERR_QUEUE_FULL ) && ( timeout != 0U ) )
         {
-            maxrtos_tick_t wake_tick;
+            maxrtos_time_t wake_tick;
 
-            wake_tick = MAXRTOS_TICK_NONE;
+            wake_tick = MAXRTOS_TIME_NONE;
             status = maxrtos_kernel_tick_after( timeout, &wake_tick );
 
             if( status == MAXRTOS_OK )
@@ -372,9 +372,9 @@ maxrtos_status_t maxrtos_kernel_queue_port_receive(
         }
         else if( ( status == MAXRTOS_ERR_QUEUE_EMPTY ) && ( timeout != 0U ) )
         {
-            maxrtos_tick_t wake_tick;
+            maxrtos_time_t wake_tick;
 
-            wake_tick = MAXRTOS_TICK_NONE;
+            wake_tick = MAXRTOS_TIME_NONE;
             status = maxrtos_kernel_tick_after( timeout, &wake_tick );
 
             if( status == MAXRTOS_OK )

@@ -59,7 +59,8 @@ maxrtos_status_t maxrtos_timed_wait( maxrtos_tick_t delay_ticks );
  * @brief Read the kernel tick counter.
  *
  * The counter starts at 0 when the scheduler starts and advances by one on
- * every tick.
+ * every tick. Only the low 32 bits are returned, so it wraps to 0; unsigned
+ * subtraction of two readings still gives the time between them (below 2^32).
  *
  * @return The current tick count.
  */

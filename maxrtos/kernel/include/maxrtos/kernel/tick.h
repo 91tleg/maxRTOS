@@ -10,8 +10,8 @@
  * architecture layer signals the kernel when a hardware timer tick
  * occurs; it does not supply or maintain the tick value.
  *
- * The active partition is determined from the kernel's current tick
- * using the configured frame schedule. The selected partition is then
+ * The active partition is determined from the position in the major
+ * frame, using the configured frame schedule. The selected partition is then
  * passed to the partition dispatcher to determine the process that
  * shall run.
  */
@@ -32,9 +32,6 @@
  *
  * @param[in,out] table
  *     Initialized partition table. Must not be NULL.
- *
- * @param[in] tick
- *     Current system tick supplied by the caller.
  *
  * @param[out] out_next_id
  *     Receives the ID of the process selected for execution. Must
@@ -57,7 +54,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
  * The value is updated by maxrtos_kernel_on_tick(). Kernel services
  * use this value when calculating timed-wait deadlines.
  */
-maxrtos_tick_t maxrtos_kernel_tick_now( void );
+maxrtos_time_t maxrtos_kernel_tick_now( void );
 
 /**
  * @brief Convert a relative timeout into an absolute wake tick.
@@ -66,18 +63,18 @@ maxrtos_tick_t maxrtos_kernel_tick_now( void );
  *     Ticks to wait, or MAXRTOS_TIMEOUT_INFINITE for no deadline.
  *
  * @param[out] out_wake_tick
- *     Receives now + timeout, or MAXRTOS_TICK_NONE for an infinite
+ *     Receives now + timeout, or MAXRTOS_TIME_NONE for an infinite
  *     timeout.
  *
  * @return
  *     MAXRTOS_OK on success.
  *     MAXRTOS_ERR_INVALID_ARG if out_wake_tick is NULL.
  *     MAXRTOS_ERR_OVERFLOW if the wake tick would reach
- *     MAXRTOS_TICK_NONE.
+ *     MAXRTOS_TIME_NONE.
  */
 maxrtos_status_t maxrtos_kernel_tick_after(
     maxrtos_tick_t timeout,
-    maxrtos_tick_t * out_wake_tick );
+    maxrtos_time_t * out_wake_tick );
 
 /**
  * @brief Reset the kernel tick to zero.
@@ -91,5 +88,15 @@ maxrtos_status_t maxrtos_kernel_tick_after(
  * processes are blocked with timeouts.
  */
 void maxrtos_kernel_tick_reset( void );
+
+/**
+ * @brief Set the kernel tick and start a major frame there. For tests.
+ *
+ * Same restriction as maxrtos_kernel_tick_reset().
+ *
+ * @param[in] now
+ *     New tick value. Must not be negative.
+ */
+void maxrtos_kernel_tick_set( maxrtos_time_t now );
 
 #endif /* MAXRTOS_KERNEL_TICK_H */

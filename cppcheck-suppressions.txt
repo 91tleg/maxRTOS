@@ -29,3 +29,6 @@ constParameterPointer:maxrtos/arch/cortex_m7/src/buffer.c
 constParameterPointer:maxrtos/arch/cortex_m7/src/queue_port.c
 constParameterPointer:maxrtos/arch/cortex_m7/src/sampling_port.c
 constParameterPointer:maxrtos/arch/cortex_m7/src/semaphore.c
+# maxrtos_kernel_tick_set() is called by maxrtos_kernel_tick_reset() and by
+# tests, which are not analyzed.
+staticFunction:maxrtos/kernel/src/tick.c

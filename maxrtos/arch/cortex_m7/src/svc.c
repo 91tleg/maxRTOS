@@ -620,6 +620,7 @@ static void maxrtos_arch_svc_sampling_read( uint32_t * stacked_args )
 
 static void maxrtos_arch_svc_time_get( uint32_t * stacked_args )
 {
+    /* The application sees the low 32 bits of the kernel tick. */
     stacked_args[ 0 ] = ( uint32_t ) maxrtos_kernel_tick_now();
 }
 

@@ -76,7 +76,7 @@ maxrtos_status_t maxrtos_process_set_timing(
  */
 void maxrtos_process_rearm_timing(
     maxrtos_process_control_block_t * pcb,
-    maxrtos_tick_t now );
+    maxrtos_time_t now );
 
 /**
  * @brief Complete the running process's release and wait for the next.
@@ -160,7 +160,7 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
  */
 size_t maxrtos_kernel_release_periodic(
     maxrtos_partition_table_t * table,
-    maxrtos_tick_t now );
+    maxrtos_time_t now );
 
 /**
  * @brief Detect deadline misses at tick now.
@@ -173,7 +173,7 @@ size_t maxrtos_kernel_release_periodic(
  */
 size_t maxrtos_kernel_check_deadlines(
     maxrtos_partition_table_t const * table,
-    maxrtos_tick_t now );
+    maxrtos_time_t now );
 
 /**
  * @brief Take one recorded deadline miss, lowest process ID first.
@@ -201,12 +201,12 @@ void maxrtos_kernel_timing_reset( void );
  * due at the given tick.
  *
  * Shall be called wherever a process's wake_tick or deadline_time is set to
- * a finite value. MAXRTOS_TICK_NONE is ignored.
+ * a finite value. MAXRTOS_TIME_NONE is ignored.
  */
-void maxrtos_kernel_timing_note_due( maxrtos_tick_t tick );
+void maxrtos_kernel_timing_note_due( maxrtos_time_t tick );
 
 /** @brief True when a timed event may be due at or before @p now. */
-bool maxrtos_kernel_timing_is_due( maxrtos_tick_t now );
+bool maxrtos_kernel_timing_is_due( maxrtos_time_t now );
 
 /** @brief Recompute the next due tick from the process pool. */
 void maxrtos_kernel_timing_refresh_due( void );

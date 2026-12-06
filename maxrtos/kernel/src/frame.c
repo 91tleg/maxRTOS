@@ -24,9 +24,7 @@ maxrtos_status_t maxrtos_frame_init(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( sched != NULL ) &&
-        ( slots != NULL ) &&
-        ( slot_count > 0U ) &&
+    if( ( sched != NULL ) && ( slots != NULL ) && ( slot_count > 0U ) &&
         ( slot_count <= MAXRTOS_MAX_FRAME_SLOTS ) )
     {
         size_t i;
@@ -36,9 +34,7 @@ maxrtos_status_t maxrtos_frame_init(
         valid_slot = true;
         major_frame_length_ticks = 0U;
 
-        for( i = 0U;
-             ( i < slot_count ) && ( valid_slot == true );
-             i++ )
+        for( i = 0U; ( i < slot_count ) && ( valid_slot == true ); i++ )
         {
             if( ( slots[ i ].partition_id >= MAXRTOS_MAX_PARTITIONS ) ||
                 ( slots[ i ].duration_ticks == 0U ) )
@@ -46,8 +42,9 @@ maxrtos_status_t maxrtos_frame_init(
                 valid_slot = false;
                 status = MAXRTOS_ERR_INVALID_ARG;
             }
-            else if( major_frame_length_ticks >
-                     ( MAXRTOS_TICK_NONE - slots[ i ].duration_ticks ) )
+            else if(
+                major_frame_length_ticks >
+                ( UINT32_MAX - slots[ i ].duration_ticks ) )
             {
                 valid_slot = false;
                 status = MAXRTOS_ERR_OVERFLOW;
@@ -84,10 +81,8 @@ maxrtos_status_t maxrtos_frame_partition_at_tick(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( sched != NULL ) &&
-        ( sched->major_frame_length_ticks > 0U ) &&
-        ( sched->slot_count > 0U ) &&
-        ( out_partition_id != NULL ) )
+    if( ( sched != NULL ) && ( sched->major_frame_length_ticks > 0U ) &&
+        ( sched->slot_count > 0U ) && ( out_partition_id != NULL ) )
     {
         maxrtos_tick_t start;
         maxrtos_tick_t reduced_tick;
@@ -96,12 +91,12 @@ maxrtos_status_t maxrtos_frame_partition_at_tick(
         reduced_tick = tick % sched->major_frame_length_ticks;
         start = 0U;
 
-        for( i = 0U;
-             ( i < sched->slot_count ) && ( status != MAXRTOS_OK );
+        for( i = 0U; ( i < sched->slot_count ) && ( status != MAXRTOS_OK );
              i++ )
         {
             if( ( reduced_tick >= start ) &&
-                ( reduced_tick < ( start + sched->slots[ i ].duration_ticks ) ) )
+                ( reduced_tick <
+                  ( start + sched->slots[ i ].duration_ticks ) ) )
             {
                 status = MAXRTOS_OK;
                 *out_partition_id = sched->slots[ i ].partition_id;

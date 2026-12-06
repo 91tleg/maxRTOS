@@ -81,10 +81,10 @@ typedef struct process_control_block_s
     /**
      * @brief Absolute tick at which the current timed wait expires.
      *
-     * MAXRTOS_TICK_NONE indicates that no timed wait is active.
-     * The value is not meaningful when it is MAXRTOS_TICK_NONE.
+     * MAXRTOS_TIME_NONE indicates that no timed wait is active.
+     * The value is not meaningful when it is MAXRTOS_TIME_NONE.
      */
-    maxrtos_tick_t wake_tick;
+    maxrtos_time_t wake_tick;
 
     /**
      * @brief Wait list containing this process while it is blocked.
@@ -144,15 +144,15 @@ typedef struct process_control_block_s
      * clock time, however much CPU it received. 0 means no deadline.
      *
      * deadline_time is the absolute tick at which the armed deadline
-     * expires, or MAXRTOS_TICK_NONE when none is armed. periodic_waiting
+     * expires, or MAXRTOS_TIME_NONE when none is armed. periodic_waiting
      * is true while the process is blocked until its next release, and
      * timed_waiting while it is blocked in maxrtos_timed_wait() until
      * wake_tick. deadline_misses counts misses since the process was created.
      */
     maxrtos_tick_t period;
     maxrtos_tick_t time_capacity;
-    maxrtos_tick_t release_time;
-    maxrtos_tick_t deadline_time;
+    maxrtos_time_t release_time;
+    maxrtos_time_t deadline_time;
     bool periodic_waiting;
     bool timed_waiting;
     uint32_t deadline_misses;

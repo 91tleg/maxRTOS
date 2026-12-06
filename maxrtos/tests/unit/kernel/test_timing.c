@@ -99,7 +99,7 @@ static void test_set_timing_validates_and_arms( void )
 
     /* No capacity: nothing to supervise. */
     assert( maxrtos_process_set_timing( id, 10U, 0U ) == MAXRTOS_OK );
-    assert( pcb->deadline_time == MAXRTOS_TICK_NONE );
+    assert( pcb->deadline_time == MAXRTOS_TIME_NONE );
 
     /* Aperiodic with a deadline is allowed. */
     assert( maxrtos_process_set_timing( id, 0U, 5U ) == MAXRTOS_OK );
@@ -147,7 +147,7 @@ static void test_deadline_miss_is_detected_exactly_at_the_deadline( void )
     assert( maxrtos_kernel_take_deadline_miss( &missed ) == true );
     assert( missed == id );
     assert( pcb->deadline_misses == 1U );
-    assert( pcb->deadline_time == MAXRTOS_TICK_NONE ); /* disarmed: no repeat */
+    assert( pcb->deadline_time == MAXRTOS_TIME_NONE ); /* disarmed: no repeat */
 
     advance( 20U );
     assert( maxrtos_kernel_take_deadline_miss( &missed ) == false );
@@ -241,7 +241,7 @@ static void test_periodic_wait_blocks_until_the_next_release( void )
     assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
     assert( pcb->periodic_waiting == true );
     assert( pcb->wake_tick == 10U );
-    assert( pcb->deadline_time == MAXRTOS_TICK_NONE ); /* met */
+    assert( pcb->deadline_time == MAXRTOS_TIME_NONE ); /* met */
     assert( s_table.current_id[ 0 ] == other );
 
     /* Nothing happens before the release... */
@@ -505,7 +505,7 @@ static void test_timed_wait_blocks_for_the_delay_and_wakes_exactly( void )
         ( pcb->state == MAXRTOS_PROCESS_STATE_READY ) ||
         ( pcb->state == MAXRTOS_PROCESS_STATE_RUNNING ) );
     assert( pcb->timed_waiting == false );
-    assert( pcb->wake_tick == MAXRTOS_TICK_NONE );
+    assert( pcb->wake_tick == MAXRTOS_TIME_NONE );
     assert( pcb->ipc_result_pending == true );
     assert( pcb->ipc_result == MAXRTOS_OK );
 
@@ -602,15 +602,15 @@ static void test_timed_wait_rejects_bad_calls( void )
         MAXRTOS_ERR_INVALID_STATE );
 
     /* A wake-up tick that does not fit the counter. */
+    maxrtos_kernel_tick_set( MAXRTOS_TIME_NONE - 2 );
     assert(
-        maxrtos_kernel_timed_wait(
-            &s_table, p, MAXRTOS_TICK_NONE - 1U, &next ) ==
+        maxrtos_kernel_timed_wait( &s_table, p, 3U, &next ) ==
         MAXRTOS_ERR_OVERFLOW );
 
     /* None of them changed the caller. */
     assert( pcb->state == MAXRTOS_PROCESS_STATE_RUNNING );
     assert( pcb->timed_waiting == false );
-    assert( pcb->wake_tick == MAXRTOS_TICK_NONE );
+    assert( pcb->wake_tick == MAXRTOS_TIME_NONE );
 
     printf( "test_timed_wait_rejects_bad_calls: PASS\n" );
 }
@@ -647,7 +647,7 @@ static void test_restart_of_a_timed_waiter_makes_it_ready_now( void )
 
     assert( pcb->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb->timed_waiting == false );
-    assert( pcb->wake_tick == MAXRTOS_TICK_NONE );
+    assert( pcb->wake_tick == MAXRTOS_TIME_NONE );
 
     /* The old wake-up must not release it a second time. */
     advance( 60U );
@@ -690,7 +690,7 @@ static void test_restart_of_a_periodic_waiter_makes_it_ready_now( void )
 
     assert( pcb->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb->periodic_waiting == false );
-    assert( pcb->wake_tick == MAXRTOS_TICK_NONE );
+    assert( pcb->wake_tick == MAXRTOS_TIME_NONE );
     assert( pcb->release_time == 2U );
     assert( pcb->deadline_time == 22U );
 
@@ -715,7 +715,7 @@ static void test_restart_of_an_ipc_waiter_leaves_the_wait_list( void )
     op.kind = MAXRTOS_IPC_OP_QUEUE_RECEIVE;
     assert(
         maxrtos_ipc_block_current(
-            &s_table, a, &waitlist, MAXRTOS_TICK_NONE, &op, &next ) ==
+            &s_table, a, &waitlist, MAXRTOS_TIME_NONE, &op, &next ) ==
         MAXRTOS_OK );
     assert( next == b );
     assert( maxrtos_waitlist_count( &waitlist ) == 1U );
@@ -741,6 +741,79 @@ static void test_restart_of_an_ipc_waiter_leaves_the_wait_list( void )
     printf( "test_restart_of_an_ipc_waiter_leaves_the_wait_list: PASS\n" );
 }
 
+/* Just below the 32-bit limit. */
+#define NEAR_32_BIT_LIMIT ( ( maxrtos_time_t ) UINT32_MAX - 5 )
+
+static void test_periodic_release_and_deadline_past_32_bits( void )
+{
+    maxrtos_process_id_t p;
+    maxrtos_process_id_t other;
+    maxrtos_process_id_t next;
+    maxrtos_process_id_t missed;
+    maxrtos_process_control_block_t * pcb;
+    maxrtos_time_t const start = NEAR_32_BIT_LIMIT;
+
+    reset();
+    maxrtos_kernel_tick_set( start );
+    p = add( 0U, 0U );
+    other = add( 1U, 0U );
+    pcb = maxrtos_process_get( p );
+    assert( maxrtos_process_set_timing( p, 10U, 8U ) == MAXRTOS_OK );
+    assert( pcb->deadline_time == start + 8 );
+
+    ( void ) start_running( p );
+    assert(
+        maxrtos_kernel_periodic_wait( &s_table, p, &next ) == MAXRTOS_PENDING );
+    assert( next == other );
+    assert( pcb->wake_tick == start + 10 );
+
+    advance( 9U );
+    assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
+    assert( pcb->deadline_misses == 0U );
+
+    advance( 1U );
+    assert( pcb->state != MAXRTOS_PROCESS_STATE_BLOCKED );
+    assert( pcb->release_time == start + 10 );
+    assert( pcb->deadline_time == start + 18 );
+
+    /* Left open, the release is missed exactly at its deadline. */
+    advance( 7U );
+    assert( maxrtos_kernel_take_deadline_miss( &missed ) == false );
+    advance( 1U );
+    assert( maxrtos_kernel_take_deadline_miss( &missed ) == true );
+    assert( missed == p );
+    assert( pcb->deadline_misses == 1U );
+
+    printf( "test_periodic_release_and_deadline_past_32_bits: PASS\n" );
+}
+
+static void test_timed_wait_ends_on_time_past_32_bits( void )
+{
+    maxrtos_process_id_t p;
+    maxrtos_process_id_t next;
+    maxrtos_process_control_block_t * pcb;
+
+    reset();
+    maxrtos_kernel_tick_set( NEAR_32_BIT_LIMIT );
+    p = add( 0U, 0U );
+    ( void ) add( 1U, 0U );
+    pcb = maxrtos_process_get( p );
+    ( void ) start_running( p );
+
+    assert(
+        maxrtos_kernel_timed_wait( &s_table, p, 20U, &next ) ==
+        MAXRTOS_PENDING );
+    assert( pcb->wake_tick == NEAR_32_BIT_LIMIT + 20 );
+
+    advance( 19U );
+    assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
+    advance( 1U );
+    assert( pcb->state != MAXRTOS_PROCESS_STATE_BLOCKED );
+    assert( pcb->ipc_result == MAXRTOS_OK );
+
+    printf( "test_timed_wait_ends_on_time_past_32_bits: PASS\n" );
+}
+
 int main( void )
 {
     test_set_timing_validates_and_arms();
@@ -761,6 +834,8 @@ int main( void )
     test_restart_of_a_periodic_waiter_makes_it_ready_now();
     test_restart_of_a_timed_waiter_makes_it_ready_now();
     test_restart_of_an_ipc_waiter_leaves_the_wait_list();
+    test_periodic_release_and_deadline_past_32_bits();
+    test_timed_wait_ends_on_time_past_32_bits();
 
     printf( "all timing tests passed\n" );
 

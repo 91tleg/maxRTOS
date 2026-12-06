@@ -244,7 +244,7 @@ static void test_waiters_served_by_priority_then_fifo( void )
     test_run_as( &s_table, c );
     assert(
         maxrtos_ipc_block_current(
-            &s_table, c, &elsewhere, MAXRTOS_TICK_NONE, &op, &next ) ==
+            &s_table, c, &elsewhere, MAXRTOS_TIME_NONE, &op, &next ) ==
         MAXRTOS_OK );
 
     test_run_as( &s_table, b );
@@ -347,7 +347,7 @@ static void test_wait_fails_when_nothing_else_can_run( void )
     assert( maxrtos_waitlist_init( &other ) == MAXRTOS_OK );
     assert(
         maxrtos_ipc_block_current(
-            &s_table, a, &other, MAXRTOS_TICK_NONE, &op, &next ) ==
+            &s_table, a, &other, MAXRTOS_TIME_NONE, &op, &next ) ==
         MAXRTOS_OK );
     assert( next == b );
 

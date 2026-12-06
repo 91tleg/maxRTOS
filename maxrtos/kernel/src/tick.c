@@ -18,7 +18,12 @@
 #include "maxrtos/kernel/ipc_block.h"
 #include "maxrtos/kernel/timing.h"
 
-static maxrtos_tick_t s_current_tick = 0U;
+/* A 64-bit read is not atomic. The kernel reads this only where a tick
+ * update cannot be half done; application interrupt handlers must not. */
+static maxrtos_time_t s_current_tick = 0;
+
+/* Position in the major frame. Avoids a 64-bit modulo on every tick. */
+static maxrtos_tick_t s_frame_tick = 0U;
 
 maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_frame_schedule_t const * sched,
@@ -29,11 +34,16 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_partition_id_t active_partition_id;
 
     status = maxrtos_frame_partition_at_tick(
-        sched,
-        s_current_tick,
-        &active_partition_id );
+        sched, s_frame_tick, &active_partition_id );
 
     s_current_tick++;
+    s_frame_tick++;
+
+    if( ( sched != NULL ) &&
+        ( s_frame_tick >= sched->major_frame_length_ticks ) )
+    {
+        s_frame_tick = 0U;
+    }
 
     /* The scans below walk the whole process pool, so they run only when a
      * timeout, release or deadline can actually be due. */
@@ -57,9 +67,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     if( status == MAXRTOS_OK )
     {
         status = maxrtos_partition_dispatch(
-            table,
-            active_partition_id,
-            out_next_id );
+            table, active_partition_id, out_next_id );
     }
 
     return status;
@@ -67,7 +75,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
 
 maxrtos_status_t maxrtos_kernel_tick_after(
     maxrtos_tick_t timeout,
-    maxrtos_tick_t * out_wake_tick )
+    maxrtos_time_t * out_wake_tick )
 {
     maxrtos_status_t status;
 
@@ -79,30 +87,38 @@ maxrtos_status_t maxrtos_kernel_tick_after(
 
         if( timeout == MAXRTOS_TIMEOUT_INFINITE )
         {
-            *out_wake_tick = MAXRTOS_TICK_NONE;
+            *out_wake_tick = MAXRTOS_TIME_NONE;
         }
-        else if( timeout >= ( MAXRTOS_TICK_NONE - s_current_tick ) )
+        else if(
+            ( maxrtos_time_t ) timeout >=
+            ( MAXRTOS_TIME_NONE - s_current_tick ) )
         {
             status = MAXRTOS_ERR_OVERFLOW;
         }
         else
         {
-            *out_wake_tick = s_current_tick + timeout;
+            *out_wake_tick = s_current_tick + ( maxrtos_time_t ) timeout;
         }
     }
 
     return status;
 }
 
-maxrtos_tick_t maxrtos_kernel_tick_now( void )
+maxrtos_time_t maxrtos_kernel_tick_now( void )
 {
     return s_current_tick;
 }
 
 void maxrtos_kernel_tick_reset( void )
 {
-    s_current_tick = 0U;
+    maxrtos_kernel_tick_set( 0 );
+}
+
+void maxrtos_kernel_tick_set( maxrtos_time_t now )
+{
+    s_current_tick = now;
+    s_frame_tick = 0U;
 
     /* The due bound was in the old timeline: scan on the next tick. */
-    maxrtos_kernel_timing_note_due( 0U );
+    maxrtos_kernel_timing_note_due( 0 );
 }

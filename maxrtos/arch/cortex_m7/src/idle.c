@@ -42,7 +42,7 @@ void maxrtos_arch_idle_init( void )
     s_idle_pcb.priority = 0U;
     s_idle_pcb.stack_base = s_idle_stack;
     s_idle_pcb.stack_size = MAXRTOS_IDLE_STACK_SIZE;
-    s_idle_pcb.wake_tick = MAXRTOS_TICK_NONE;
+    s_idle_pcb.wake_tick = MAXRTOS_TIME_NONE;
     s_idle_pcb.waitlist = NULL;
     s_idle_pcb.entry = maxrtos_arch_idle_entry;
     s_idle_pcb.entry_arg = NULL;

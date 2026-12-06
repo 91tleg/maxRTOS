@@ -8,10 +8,14 @@
 
 #include <stdint.h>
 
+/* A duration in ticks. */
 typedef uint32_t maxrtos_tick_t;
 
-/* Sentinel tick value indicating that no timed wait is active. */
-#define MAXRTOS_TICK_NONE ( ( maxrtos_tick_t ) UINT32_MAX )
+/* Ticks since the scheduler started. 64-bit, so it does not wrap. */
+typedef int64_t maxrtos_time_t;
+
+/* No event armed. Later than every real time. */
+#define MAXRTOS_TIME_NONE ( ( maxrtos_time_t ) INT64_MAX )
 
 /* Sentinel timeout value indicating that a wait has no deadline. */
 #define MAXRTOS_TIMEOUT_INFINITE ( ( maxrtos_tick_t ) UINT32_MAX )
