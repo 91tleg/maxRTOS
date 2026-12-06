@@ -12,8 +12,14 @@
 #define SYSTICK_LOAD ( *( volatile uint32_t * ) 0xE000E014UL )
 #define SYSTICK_VAL  ( *( volatile uint32_t * ) 0xE000E018UL )
 
-/* CPU cycles per kernel tick. */
-#define TICK_RELOAD ( 20000UL )
+/* CPU cycles per kernel tick, on the mps2-an500's 25 MHz core. */
+#define EMU_CPU_HZ ( 25000000ULL )
+#define TICK_RELOAD                                                            \
+    ( ( uint32_t ) ( ( EMU_CPU_HZ * TICK_PERIOD_NS ) / 1000000000ULL ) )
+
+_Static_assert(
+    ( ( EMU_CPU_HZ * TICK_PERIOD_NS ) % 1000000000ULL ) == 0U,
+    "tick_period_ns is not a whole number of core cycles" );
 
 /* ARM semihosting operations. */
 #define SEMIHOST_SYS_WRITE0           ( 0x04U )

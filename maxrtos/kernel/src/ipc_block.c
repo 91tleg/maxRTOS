@@ -36,14 +36,14 @@ static void maxrtos_ipc_clear_blocked_state(
 
     pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
     pcb->waitlist = NULL;
-    pcb->wake_tick = MAXRTOS_TICK_NONE;
+    pcb->wake_time = MAXRTOS_TIME_NONE;
 }
 
 maxrtos_status_t maxrtos_ipc_block_current(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_waitlist_t * waitlist,
-    maxrtos_tick_t wake_tick,
+    maxrtos_time_t wake_time,
     maxrtos_ipc_operation_t const * op,
     maxrtos_process_id_t * out_next_id )
 {
@@ -53,9 +53,7 @@ maxrtos_status_t maxrtos_ipc_block_current(
     status = MAXRTOS_ERR_INVALID_ARG;
     pcb = NULL;
 
-    if( ( table != NULL ) &&
-        ( waitlist != NULL ) &&
-        ( op != NULL ) &&
+    if( ( table != NULL ) && ( waitlist != NULL ) && ( op != NULL ) &&
         ( out_next_id != NULL ) )
     {
         pcb = maxrtos_process_get( current_id );
@@ -78,36 +76,28 @@ maxrtos_status_t maxrtos_ipc_block_current(
             /*
              * Put the process on the IPC wait list.
              */
-            status = maxrtos_waitlist_push(
-                waitlist,
-                current_id );
+            status = maxrtos_waitlist_push( waitlist, current_id );
 
             if( status == MAXRTOS_OK )
             {
                 pcb->waitlist = waitlist;
-                pcb->wake_tick = wake_tick;
-                maxrtos_kernel_timing_note_due( wake_tick );
+                pcb->wake_time = wake_time;
+                maxrtos_kernel_timing_note_due( wake_time );
 
                 /*
                  * RUNNING -> BLOCKED
                  * READY   -> RUNNING
                  */
                 status = maxrtos_partition_block_and_dispatch(
-                    table,
-                    pcb->partition_id,
-                    current_id,
-                    out_next_id );
+                    table, pcb->partition_id, current_id, out_next_id );
 
                 if( status != MAXRTOS_OK )
                 {
                     pcb->waitlist = NULL;
-                    pcb->wake_tick = MAXRTOS_TICK_NONE;
-                    pcb->ipc_operation.kind =
-                        MAXRTOS_IPC_OP_NONE;
+                    pcb->wake_time = MAXRTOS_TIME_NONE;
+                    pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
 
-                    ( void ) maxrtos_waitlist_remove(
-                        waitlist,
-                        current_id );
+                    ( void ) maxrtos_waitlist_remove( waitlist, current_id );
                 }
             }
         }
@@ -115,7 +105,6 @@ maxrtos_status_t maxrtos_ipc_block_current(
 
     return status;
 }
-
 
 maxrtos_status_t maxrtos_ipc_wake_one(
     maxrtos_waitlist_t * waitlist,
@@ -128,13 +117,9 @@ maxrtos_status_t maxrtos_ipc_wake_one(
     status = MAXRTOS_ERR_INVALID_ARG;
     pcb = NULL;
 
-    if( ( waitlist != NULL ) &&
-        ( out_id != NULL ) &&
-        ( out_op != NULL ) )
+    if( ( waitlist != NULL ) && ( out_id != NULL ) && ( out_op != NULL ) )
     {
-        status = maxrtos_waitlist_pop_front(
-            waitlist,
-            out_id );
+        status = maxrtos_waitlist_pop_front( waitlist, out_id );
 
         if( status == MAXRTOS_OK )
         {
@@ -146,9 +131,7 @@ maxrtos_status_t maxrtos_ipc_wake_one(
             }
             else
             {
-                maxrtos_ipc_clear_blocked_state(
-                    pcb,
-                    out_op );
+                maxrtos_ipc_clear_blocked_state( pcb, out_op );
             }
         }
     }
@@ -167,14 +150,11 @@ maxrtos_status_t maxrtos_ipc_timeout_current(
     status = MAXRTOS_ERR_INVALID_ARG;
     pcb = NULL;
 
-    if( ( waitlist != NULL ) &&
-        ( out_op != NULL ) )
+    if( ( waitlist != NULL ) && ( out_op != NULL ) )
     {
         bool removed;
 
-        removed = maxrtos_waitlist_remove(
-            waitlist,
-            id );
+        removed = maxrtos_waitlist_remove( waitlist, id );
 
         if( removed == false )
         {
@@ -190,9 +170,7 @@ maxrtos_status_t maxrtos_ipc_timeout_current(
             }
             else
             {
-                maxrtos_ipc_clear_blocked_state(
-                    pcb,
-                    out_op );
+                maxrtos_ipc_clear_blocked_state( pcb, out_op );
 
                 status = MAXRTOS_OK;
             }
@@ -229,10 +207,8 @@ maxrtos_status_t maxrtos_ipc_resolve(
         {
             /* The process goes back to the ready queue of its own
              * partition, not the waker's. */
-            status = maxrtos_partition_ready_process(
-                table,
-                pcb->partition_id,
-                id );
+            status =
+                maxrtos_partition_ready_process( table, pcb->partition_id, id );
 
             if( status == MAXRTOS_OK )
             {
@@ -247,7 +223,7 @@ maxrtos_status_t maxrtos_ipc_resolve(
 
 size_t maxrtos_ipc_expire_timeouts(
     maxrtos_partition_table_t * table,
-    maxrtos_tick_t now )
+    maxrtos_time_t now )
 {
     size_t resumed;
     bool mutex_waiter_left;
@@ -268,15 +244,15 @@ size_t maxrtos_ipc_expire_timeouts(
             if( ( pcb != NULL ) &&
                 ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
                 ( pcb->waitlist != NULL ) &&
-                ( pcb->wake_tick != MAXRTOS_TICK_NONE ) &&
-                ( now >= pcb->wake_tick ) )
+                ( pcb->wake_time != MAXRTOS_TIME_NONE ) &&
+                ( now >= pcb->wake_time ) )
             {
                 maxrtos_ipc_operation_t op;
 
-                if( ( maxrtos_ipc_timeout_current(
-                          pcb->waitlist, id, &op ) == MAXRTOS_OK ) &&
-                    ( maxrtos_ipc_resolve(
-                          table, id, MAXRTOS_ERR_TIMEOUT ) == MAXRTOS_OK ) )
+                if( ( maxrtos_ipc_timeout_current( pcb->waitlist, id, &op ) ==
+                      MAXRTOS_OK ) &&
+                    ( maxrtos_ipc_resolve( table, id, MAXRTOS_ERR_TIMEOUT ) ==
+                      MAXRTOS_OK ) )
                 {
                     resumed++;
 

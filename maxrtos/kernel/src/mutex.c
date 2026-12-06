@@ -70,15 +70,14 @@ maxrtos_status_t maxrtos_mutex_create(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( out_id != NULL ) &&
-        ( partition_id < MAXRTOS_MAX_PARTITIONS ) )
+    if( ( out_id != NULL ) && ( partition_id < MAXRTOS_MAX_PARTITIONS ) )
     {
         status = MAXRTOS_ERR_POOL_FULL;
 
         size_t i;
 
-        for( i = 0U; ( i < MAXRTOS_MAX_MUTEXES ) &&
-                     ( status != MAXRTOS_OK ); i++ )
+        for( i = 0U; ( i < MAXRTOS_MAX_MUTEXES ) && ( status != MAXRTOS_OK );
+             i++ )
         {
             if( s_mutex_pool[ i ].in_use == false )
             {
@@ -168,8 +167,7 @@ static maxrtos_status_t maxrtos_mutex_refresh_chain(
 
     for( hops = 0U;
          ( hops <= MAXRTOS_MAX_MUTEXES ) &&
-         ( current != MAXRTOS_INVALID_PROCESS_ID ) &&
-         ( status == MAXRTOS_OK );
+         ( current != MAXRTOS_INVALID_PROCESS_ID ) && ( status == MAXRTOS_OK );
          hops++ )
     {
         maxrtos_process_control_block_t const * pcb;
@@ -215,7 +213,8 @@ static maxrtos_status_t maxrtos_mutex_hand_off(
     mutex->owner = MAXRTOS_INVALID_PROCESS_ID;
     status = MAXRTOS_OK;
 
-    if( maxrtos_ipc_take_best_waiter( &mutex->waiters, &next_owner ) == MAXRTOS_OK )
+    if( maxrtos_ipc_take_best_waiter( &mutex->waiters, &next_owner ) ==
+        MAXRTOS_OK )
     {
         mutex->owner = next_owner;
         status = maxrtos_ipc_resolve( table, next_owner, MAXRTOS_OK );
@@ -239,7 +238,7 @@ static maxrtos_status_t maxrtos_mutex_hand_off(
 
 maxrtos_status_t maxrtos_kernel_mutex_lock(
     maxrtos_mutex_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -248,7 +247,8 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( table != NULL ) && ( out_next_id != NULL ) )
+    if( ( table != NULL ) && ( out_next_id != NULL ) &&
+        ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         maxrtos_mutex_t * mutex;
         maxrtos_process_control_block_t const * pcb;
@@ -256,8 +256,7 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
         mutex = maxrtos_mutex_get( id );
         pcb = maxrtos_process_get( current_id );
 
-        if( ( mutex == NULL ) ||
-            ( pcb == NULL ) ||
+        if( ( mutex == NULL ) || ( pcb == NULL ) ||
             ( mutex->partition_id != pcb->partition_id ) )
         {
             status = MAXRTOS_ERR_INVALID_ID;
@@ -271,16 +270,16 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
             mutex->owner = current_id;
             status = MAXRTOS_OK;
         }
-        else if( timeout == 0U )
+        else if( timeout == 0 )
         {
             status = MAXRTOS_ERR_TIMEOUT;
         }
         else
         {
-            maxrtos_tick_t wake_tick;
+            maxrtos_time_t wake_time;
 
-            wake_tick = MAXRTOS_TICK_NONE;
-            status = maxrtos_kernel_tick_after( timeout, &wake_tick );
+            wake_time = MAXRTOS_TIME_NONE;
+            status = maxrtos_kernel_time_after( timeout, &wake_time );
 
             if( status == MAXRTOS_OK )
             {
@@ -304,7 +303,7 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
                     table,
                     current_id,
                     &mutex->waiters,
-                    wake_tick,
+                    wake_time,
                     &op,
                     out_next_id );
 
@@ -354,8 +353,7 @@ maxrtos_status_t maxrtos_kernel_mutex_unlock(
         mutex = maxrtos_mutex_get( id );
         pcb = maxrtos_process_get( current_id );
 
-        if( ( mutex == NULL ) ||
-            ( pcb == NULL ) ||
+        if( ( mutex == NULL ) || ( pcb == NULL ) ||
             ( mutex->partition_id != pcb->partition_id ) )
         {
             status = MAXRTOS_ERR_INVALID_ID;
@@ -411,8 +409,7 @@ void maxrtos_kernel_mutex_refresh_priorities(
     }
 }
 
-maxrtos_process_id_t maxrtos_kernel_mutex_owner(
-    maxrtos_mutex_id_t id )
+maxrtos_process_id_t maxrtos_kernel_mutex_owner( maxrtos_mutex_id_t id )
 {
     maxrtos_mutex_t const * mutex;
 

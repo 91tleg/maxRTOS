@@ -409,7 +409,7 @@ static void test_fifo_discipline_ignores_priority( void )
             &s_table,
             high_prio_second,
             &elsewhere,
-            MAXRTOS_TICK_NONE,
+            MAXRTOS_TIME_NONE,
             &op,
             &next ) == MAXRTOS_OK );
     assert( next == o );
@@ -498,7 +498,7 @@ static void test_priority_discipline_serves_by_priority_then_fifo( void )
             &s_table,
             high_prio_second,
             &elsewhere,
-            MAXRTOS_TICK_NONE,
+            MAXRTOS_TIME_NONE,
             &op,
             &next ) == MAXRTOS_OK );
     assert( next == o );

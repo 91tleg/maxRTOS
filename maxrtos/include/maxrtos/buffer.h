@@ -36,7 +36,7 @@ typedef struct
  * @param message      Message to send.
  * @param message_size Size of the message in bytes. Must equal the
  *                      buffer's configured message size.
- * @param timeout      Ticks to wait if the buffer is full: 0 returns
+ * @param timeout      Nanoseconds to wait if the buffer is full: 0 returns
  *                      immediately, MAXRTOS_TIMEOUT_INFINITE waits without
  *                      limit.
  *
@@ -49,7 +49,7 @@ maxrtos_status_t maxrtos_buffer_send(
     maxrtos_buffer_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Receive a message from a buffer.
@@ -65,7 +65,7 @@ maxrtos_status_t maxrtos_buffer_send(
  * @param out_message  Destination buffer.
  * @param buffer_size  Size of the destination buffer in bytes. Must be
  *                     at least the buffer's configured message size.
- * @param timeout      Ticks to wait if the buffer is empty: 0 returns
+ * @param timeout      Nanoseconds to wait if the buffer is empty: 0 returns
  *                     immediately, MAXRTOS_TIMEOUT_INFINITE waits without
  *                     limit.
  *
@@ -78,7 +78,7 @@ maxrtos_status_t maxrtos_buffer_receive(
     maxrtos_buffer_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Read a buffer's configuration, fill level and waiter count

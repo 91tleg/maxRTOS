@@ -306,6 +306,8 @@ class RtosConfig:
     memory: dict[str, MemoryRegion]
     partitions: list[Partition]
     frame_schedule: list[FrameSlot]
+    # Length of one kernel tick. The application sets its tick timer from it.
+    tick_period_ns: int
     mpu_regions: list[MpuRegion]
     stack_region_name: str
     ports: list[Port]
@@ -314,6 +316,19 @@ class RtosConfig:
     # not permitted by a region, privileged included.
     privileged_default_map: bool = False
     limits: Limits | None = None
+
+
+def _parse_tick_period(schedule: dict) -> int:
+    if "tick_period_ns" not in schedule:
+        raise ConfigError("missing required key: schedule.tick_period_ns")
+    value = schedule["tick_period_ns"]
+    if (not isinstance(value, int) or isinstance(value, bool)
+            or not 0 < value <= 0xFFFFFFFF):
+        raise ConfigError(
+            f"schedule.tick_period_ns must be an integer in [1, {0xFFFFFFFF}], "
+            f"got {value!r}"
+        )
+    return value
 
 
 def _parse_limits(raw: object, partitions: list["Partition"],
@@ -431,6 +446,18 @@ _LEGACY_PORT_KEYS = {
     "members": "list the partitions that send in 'senders' and the partitions "
                "that receive in 'receivers'",
 }
+
+
+def _check_process_times(partitions: list, tick_period_ns: int) -> None:
+    """Periods and capacities are emitted in nanoseconds, as int64."""
+    for part in partitions:
+        for proc in part.processes:
+            longest = max(proc.period_ticks, proc.time_capacity_ticks)
+            if longest * tick_period_ns >= 2**63 - 1:
+                raise ConfigError(
+                    f"process {proc.name!r}: a period or time capacity of "
+                    f"{longest} ticks does not fit 64-bit nanoseconds"
+                )
 
 
 def load_config(raw: dict) -> RtosConfig:
@@ -630,6 +657,9 @@ def load_config(raw: dict) -> RtosConfig:
                 f"require {need} bytes but the region is only "
                 f"{memory[region_name].size} bytes"
             )
+
+    tick_period_ns = _parse_tick_period(raw.get("schedule", {}))
+    _check_process_times(partitions, tick_period_ns)
 
     schedule_raw = raw.get("schedule", {}).get("major_frame", [])
     if not schedule_raw:
@@ -933,6 +963,7 @@ def load_config(raw: dict) -> RtosConfig:
         memory=memory,
         partitions=sorted(partitions, key=lambda x: x.id),
         frame_schedule=frame_schedule,
+        tick_period_ns=tick_period_ns,
         mpu_regions=mpu_regions,
         stack_region_name=stack_region_name,
         ports=ports,

@@ -31,9 +31,9 @@ enum
     C_TIME_ADVANCES
 };
 
-#define SHORT_WAIT     ( 2U )
-#define LONG_WAIT      ( 20U )
-#define MAJOR_FRAME    ( 8U )
+#define SHORT_WAIT     EMU_TICKS( 2U )
+#define LONG_WAIT      EMU_TICKS( 20U )
+#define MAJOR_FRAME    EMU_TICKS( 8U )
 #define MIN_WAITS      ( 6U )
 #define MIN_PEER       ( 100U )
 #define MIN_ZERO_WAITS ( 20U )
@@ -44,9 +44,9 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_tick_t before;
-        maxrtos_tick_t elapsed;
-        maxrtos_tick_t delay;
+        maxrtos_time_t before;
+        maxrtos_time_t elapsed;
+        maxrtos_time_t delay;
 
         delay = ( ( EMU_RES[ C_WAITS ] % 2U ) == 0U ) ? SHORT_WAIT : LONG_WAIT;
         before = maxrtos_get_time();
@@ -107,14 +107,14 @@ static void application_main( void * arg )
 
 static void application_aux( void * arg )
 {
-    maxrtos_tick_t previous;
+    maxrtos_time_t previous;
 
     ( void ) arg;
     previous = maxrtos_get_time();
 
     for( ;; )
     {
-        maxrtos_tick_t now;
+        maxrtos_time_t now;
 
         now = maxrtos_get_time();
 

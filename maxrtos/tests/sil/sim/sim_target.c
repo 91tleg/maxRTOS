@@ -716,23 +716,15 @@ bool sim_read32(
     return true;
 }
 
-/* Execute an SVC as the exception would: stack r0-r3, enter the production
- * dispatcher, then run the PendSV it may have requested. */
-static uint32_t sim_svc(
+/* Execute an SVC as the exception would: with the registers stacked in
+ * frame (r0-r3, r12, ...), enter the production dispatcher, then run the
+ * PendSV it may have requested. */
+static uint32_t sim_svc_frame(
     uint8_t number,
-    uint32_t r0,
-    uint32_t r1,
-    uint32_t r2,
-    uint32_t r3 )
+    uint32_t * frame )
 {
-    uint32_t frame[ 8 ] = { 0U };
     sim_ctx_t * self = s_running;
     uint32_t result;
-
-    frame[ 0 ] = r0;
-    frame[ 1 ] = r1;
-    frame[ 2 ] = r2;
-    frame[ 3 ] = r3;
 
     sim_cpu_work( SIM_SVC_CYCLES );
 
@@ -754,21 +746,58 @@ static uint32_t sim_svc(
     return result;
 }
 
+static uint32_t sim_svc(
+    uint8_t number,
+    uint32_t r0,
+    uint32_t r1,
+    uint32_t r2,
+    uint32_t r3 )
+{
+    uint32_t frame[ 8 ] = { r0, r1, r2, r3 };
+
+    return sim_svc_frame( number, frame );
+}
+
+/* A call whose last argument is a 64-bit timeout, passed in r3 and r12. */
+static maxrtos_status_t sim_svc_timeout(
+    uint8_t number,
+    uint32_t r0,
+    uint32_t r1,
+    uint32_t r2,
+    maxrtos_time_t timeout )
+{
+    uint32_t frame[ 8 ] = {
+        r0,
+        r1,
+        r2,
+        ( uint32_t ) timeout,
+        ( uint32_t ) ( ( uint64_t ) timeout >> 32U ) };
+
+    return ( maxrtos_status_t ) sim_svc_frame( number, frame );
+}
+
 maxrtos_status_t maxrtos_periodic_wait( void )
 {
     return ( maxrtos_status_t ) sim_svc(
         MAXRTOS_SVC_PERIODIC_WAIT, 0U, 0U, 0U, 0U );
 }
 
-maxrtos_status_t maxrtos_timed_wait( maxrtos_tick_t delay_ticks )
+maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay )
 {
     return ( maxrtos_status_t ) sim_svc(
-        MAXRTOS_SVC_TIMED_WAIT, ( uint32_t ) delay_ticks, 0U, 0U, 0U );
+        MAXRTOS_SVC_TIMED_WAIT,
+        ( uint32_t ) delay,
+        ( uint32_t ) ( ( uint64_t ) delay >> 32U ),
+        0U,
+        0U );
 }
 
-maxrtos_tick_t maxrtos_get_time( void )
+maxrtos_time_t maxrtos_get_time( void )
 {
-    return ( maxrtos_tick_t ) sim_svc( MAXRTOS_SVC_TIME_GET, 0U, 0U, 0U, 0U );
+    uint32_t frame[ 8 ] = { 0U };
+    uint32_t const low = sim_svc_frame( MAXRTOS_SVC_TIME_GET, frame );
+
+    return ( maxrtos_time_t ) ( ( ( uint64_t ) frame[ 1 ] << 32U ) | low );
 }
 
 void maxrtos_yield( void )
@@ -780,9 +809,9 @@ maxrtos_status_t sim_queue_send_raw(
     uint32_t port,
     uint32_t message,
     uint32_t size,
-    uint32_t timeout )
+    maxrtos_time_t timeout )
 {
-    return ( maxrtos_status_t ) sim_svc(
+    return sim_svc_timeout(
         MAXRTOS_SVC_QUEUE_SEND, port, message, size, timeout );
 }
 
@@ -790,9 +819,9 @@ maxrtos_status_t sim_queue_receive_raw(
     uint32_t port,
     uint32_t buffer,
     uint32_t size,
-    uint32_t timeout )
+    maxrtos_time_t timeout )
 {
-    return ( maxrtos_status_t ) sim_svc(
+    return sim_svc_timeout(
         MAXRTOS_SVC_QUEUE_RECEIVE, port, buffer, size, timeout );
 }
 
@@ -805,7 +834,7 @@ maxrtos_status_t maxrtos_queue_port_send(
     maxrtos_queue_port_id_t port,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     return sim_queue_send_raw(
         port, sim_ptr_to_uaddr( message ), ( uint32_t ) message_size, timeout );
@@ -815,7 +844,7 @@ maxrtos_status_t maxrtos_queue_port_receive(
     maxrtos_queue_port_id_t port,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     return sim_queue_receive_raw(
         port,

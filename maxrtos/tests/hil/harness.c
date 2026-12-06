@@ -15,6 +15,10 @@
 #include "hil.h"
 #include "hil_result.h"
 
+_Static_assert(
+    ( ( uint64_t ) TICK_PERIOD_NS * HIL_TICK_HZ ) == 1000000000ULL,
+    "retarget_module.py and HIL_TICK_HZ disagree on the tick period" );
+
 #define SYSTICK_CTRL ( *( volatile uint32_t * ) 0xE000E010UL )
 #define SYSTICK_LOAD ( *( volatile uint32_t * ) 0xE000E014UL )
 #define SYSTICK_VAL  ( *( volatile uint32_t * ) 0xE000E018UL )

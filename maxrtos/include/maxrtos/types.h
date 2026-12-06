@@ -8,13 +8,22 @@
 
 #include <stdint.h>
 
+/* A duration in ticks, as used by the frame schedule. */
 typedef uint32_t maxrtos_tick_t;
 
-/* Sentinel tick value indicating that no timed wait is active. */
-#define MAXRTOS_TICK_NONE ( ( maxrtos_tick_t ) UINT32_MAX )
+/* Nanoseconds: a duration, or the time since the scheduler started. */
+typedef int64_t maxrtos_time_t;
 
-/* Sentinel timeout value indicating that a wait has no deadline. */
-#define MAXRTOS_TIMEOUT_INFINITE ( ( maxrtos_tick_t ) UINT32_MAX )
+#define MAXRTOS_US( n ) ( ( maxrtos_time_t ) ( n ) * INT64_C( 1000 ) )
+#define MAXRTOS_MS( n ) ( ( maxrtos_time_t ) ( n ) * INT64_C( 1000000 ) )
+#define MAXRTOS_SECONDS( n )                                                   \
+    ( ( maxrtos_time_t ) ( n ) * INT64_C( 1000000000 ) )
+
+/* No event armed. Later than every real time. */
+#define MAXRTOS_TIME_NONE ( ( maxrtos_time_t ) INT64_MAX )
+
+/* Timeout of a wait that has no deadline. */
+#define MAXRTOS_TIMEOUT_INFINITE ( ( maxrtos_time_t ) - 1 )
 
 typedef uint32_t maxrtos_process_id_t;
 

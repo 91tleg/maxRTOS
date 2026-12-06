@@ -18,6 +18,9 @@ import argparse
 import json
 import sys
 
+# The board's tick, HIL_TICK_HZ in hil.h.
+TICK_PERIOD_NS = 1_000_000
+
 MEMORY = {
     "flash": {"origin": "0x08000000", "size": "2M"},
     "dtcm": {"origin": "0x20000000", "size": "128K"},
@@ -60,6 +63,7 @@ def main():
         module = json.load(f)
 
     module["memory"] = MEMORY
+    module["schedule"]["tick_period_ns"] = TICK_PERIOD_NS
     mpu = module.setdefault("mpu", {})
     mpu["regions"] = REGIONS + args.region
 

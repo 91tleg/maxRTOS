@@ -68,8 +68,8 @@ static void control_main( void * arg )
     EMU_RES[ R_S1_DATA ] = v;
     EMU_RES[ R_S1_DONE ] = 1U;
 
-    EMU_RES[ R_S3_STATUS ] =
-        ( uint32_t ) maxrtos_queue_port_receive( QA, &v, sizeof( v ), 5U );
+    EMU_RES[ R_S3_STATUS ] = ( uint32_t ) maxrtos_queue_port_receive(
+        QA, &v, sizeof( v ), EMU_TICKS( 5U ) );
     EMU_RES[ R_S3_DONE ] = 1U;
 
     while( ( EMU_RES[ R_S4_DONE ] == 0U ) ||

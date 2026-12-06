@@ -6,7 +6,7 @@
  * from tick zero and obtaining the first process to execute.
  */
 
- #include "maxrtos/kernel/start_scheduler.h"
+#include "maxrtos/kernel/start_scheduler.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 
@@ -20,26 +20,31 @@ maxrtos_status_t maxrtos_kernel_start_scheduler(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( frame_schedule != NULL ) &&
-        ( partition_table != NULL ) &&
+    if( ( frame_schedule != NULL ) && ( partition_table != NULL ) &&
         ( out_first_pcb != NULL ) )
     {
-        /* The major frame begins at tick zero. */
-        maxrtos_kernel_tick_reset();
-        maxrtos_kernel_rearm_all_timing();
-
-        status = maxrtos_kernel_on_tick(
-            frame_schedule,
-            partition_table,
-            &first_id );
-
-        if( status == MAXRTOS_OK )
+        if( maxrtos_kernel_tick_period() == 0U )
         {
-            *out_first_pcb = maxrtos_process_get( first_id );
+            /* Time would never advance. */
+            status = MAXRTOS_ERR_INVALID_STATE;
+        }
+        else
+        {
+            /* The major frame begins at tick zero. */
+            maxrtos_kernel_tick_reset();
+            maxrtos_kernel_rearm_all_timing();
 
-            if( *out_first_pcb == NULL )
+            status = maxrtos_kernel_on_tick(
+                frame_schedule, partition_table, &first_id );
+
+            if( status == MAXRTOS_OK )
             {
-                status = MAXRTOS_ERR_INVALID_ARG;
+                *out_first_pcb = maxrtos_process_get( first_id );
+
+                if( *out_first_pcb == NULL )
+                {
+                    status = MAXRTOS_ERR_INVALID_ARG;
+                }
             }
         }
     }

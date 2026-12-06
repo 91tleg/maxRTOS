@@ -39,6 +39,10 @@
 
 #define SIL_STACK_BYTES ( 32U * 1024U )
 
+/* Kernel tick period of the simulated system. */
+#define SIL_TICK_NS    ( 1000000U )
+#define SIL_TICKS( n ) ( ( maxrtos_time_t ) ( n ) * SIL_TICK_NS )
+
 typedef struct
 {
     void ( *entry )( void * );

@@ -91,7 +91,8 @@ void emu_test_setup( void )
     EMU_CREATE( application_aux, PARTITION_ID_application, application_aux );
 
     id = s_punctual_id;
-    if( maxrtos_process_set_timing( id, PERIOD, 5U ) != MAXRTOS_OK )
+    if( maxrtos_process_set_timing(
+            id, EMU_TICKS( PERIOD ), EMU_TICKS( 5U ) ) != MAXRTOS_OK )
     {
         emu_fail_reason = "set_timing failed";
         for( ;; )
@@ -100,7 +101,8 @@ void emu_test_setup( void )
     }
 
     id = s_overrunner_id;
-    if( maxrtos_process_set_timing( id, PERIOD, 3U ) != MAXRTOS_OK )
+    if( maxrtos_process_set_timing(
+            id, EMU_TICKS( PERIOD ), EMU_TICKS( 3U ) ) != MAXRTOS_OK )
     {
         emu_fail_reason = "set_timing failed";
         for( ;; )

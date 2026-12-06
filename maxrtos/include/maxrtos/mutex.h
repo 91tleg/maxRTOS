@@ -19,7 +19,7 @@
  * @brief Lock a mutex.
  *
  * @param id       Mutex handle. Must belong to the caller's partition.
- * @param timeout  Ticks to wait if the mutex is held: 0 returns
+ * @param timeout  Nanoseconds to wait if the mutex is held: 0 returns
  *                 immediately, MAXRTOS_TIMEOUT_INFINITE waits without
  *                 limit.
  *
@@ -33,7 +33,7 @@
  */
 maxrtos_status_t maxrtos_mutex_lock(
     maxrtos_mutex_id_t id,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Unlock a mutex owned by the caller.
@@ -45,7 +45,6 @@ maxrtos_status_t maxrtos_mutex_lock(
  * @return MAXRTOS_ERR_INVALID_ID if the handle is invalid or belongs to
  *         another partition.
  */
-maxrtos_status_t maxrtos_mutex_unlock(
-    maxrtos_mutex_id_t id );
+maxrtos_status_t maxrtos_mutex_unlock( maxrtos_mutex_id_t id );
 
 #endif /* MAXRTOS_MUTEX_H */

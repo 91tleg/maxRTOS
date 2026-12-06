@@ -105,7 +105,7 @@ maxrtos_status_t maxrtos_buffer_create(
  *     size.
  *
  * @param[in] timeout
- *     Maximum number of ticks to wait. Zero means do not block.
+ *     Maximum number of nanoseconds to wait. Zero means do not block.
  *     MAXRTOS_TIMEOUT_INFINITE means wait indefinitely.
  *
  * @param[in,out] table
@@ -134,13 +134,13 @@ maxrtos_status_t maxrtos_buffer_create(
  *     not block, or the caller cannot block because no other process in
  *     its partition is READY.
  *     MAXRTOS_ERR_OVERFLOW if the timeout cannot be represented as an
- *     absolute wake tick.
+ *     absolute wake time.
  */
 maxrtos_status_t maxrtos_kernel_buffer_send(
     maxrtos_buffer_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );
@@ -165,7 +165,7 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
  *     separately.
  *
  * @param[in] timeout
- *     Maximum number of ticks to wait. Zero means do not block.
+ *     Maximum number of nanoseconds to wait. Zero means do not block.
  *     MAXRTOS_TIMEOUT_INFINITE means wait indefinitely.
  *
  * @param[in,out] table
@@ -190,13 +190,13 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
  *     does not block, or the caller cannot block because no other
  *     process in its partition is READY.
  *     MAXRTOS_ERR_OVERFLOW if the timeout cannot be represented as an
- *     absolute wake tick.
+ *     absolute wake time.
  */
 maxrtos_status_t maxrtos_kernel_buffer_receive(
     maxrtos_buffer_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );

@@ -64,7 +64,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
         maxrtos_kernel_mutex_refresh_priorities( table );
 
         pcb->waitlist = NULL;
-        pcb->wake_tick = MAXRTOS_TICK_NONE;
+        pcb->wake_time = MAXRTOS_TIME_NONE;
         pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
         pcb->ipc_result_pending = false;
 
@@ -84,7 +84,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     if( ( status == MAXRTOS_OK ) && ( pcb != NULL ) )
     {
         /* A restarted process begins a new release. */
-        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_tick_now() );
+        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
     }
 
     return status;
@@ -103,9 +103,7 @@ maxrtos_status_t maxrtos_fault_recovery_handle(
     status = MAXRTOS_ERR_INVALID_ARG;
     pcb = NULL;
 
-    if( ( hm != NULL ) &&
-        ( table != NULL ) &&
-        ( out_action != NULL ) )
+    if( ( hm != NULL ) && ( table != NULL ) && ( out_action != NULL ) )
     {
         pcb = maxrtos_process_get( faulting_process_id );
 
@@ -116,10 +114,7 @@ maxrtos_status_t maxrtos_fault_recovery_handle(
         else
         {
             status = maxrtos_hm_get_policy(
-                         hm,
-                         pcb->partition_id,
-                         fault_type,
-                         out_action );
+                hm, pcb->partition_id, fault_type, out_action );
 
             if( status == MAXRTOS_OK )
             {
@@ -131,7 +126,7 @@ maxrtos_status_t maxrtos_fault_recovery_handle(
 
                     case MAXRTOS_HM_ACTION_RESTART_PROCESS:
                         status = maxrtos_fault_recovery_restart(
-                                    table, faulting_process_id );
+                            table, faulting_process_id );
                         break;
 
                     case MAXRTOS_HM_ACTION_HALT_PARTITION:

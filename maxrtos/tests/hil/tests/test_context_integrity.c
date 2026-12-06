@@ -63,7 +63,7 @@ static void soak(
 
         if( waits )
         {
-            ( void ) maxrtos_timed_wait( 1U );
+            ( void ) maxrtos_timed_wait( TICK_PERIOD_NS );
         }
     }
 }

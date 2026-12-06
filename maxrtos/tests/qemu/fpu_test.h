@@ -139,9 +139,9 @@ static inline void fp_check_zero(
  * the slot interrupts it, reading the time (an SVC) as it goes. */
 static inline void fp_spin_ticks( uint32_t ticks )
 {
-    maxrtos_tick_t const start = maxrtos_get_time();
+    maxrtos_time_t const start = maxrtos_get_time();
 
-    while( ( maxrtos_get_time() - start ) < ticks )
+    while( ( maxrtos_get_time() - start ) < EMU_TICKS( ticks ) )
     {
     }
 }

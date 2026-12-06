@@ -91,7 +91,7 @@ maxrtos_status_t maxrtos_mutex_create(
  *     Mutex to lock.
  *
  * @param[in] timeout
- *     Ticks to wait if the mutex is held. 0 fails immediately;
+ *     Nanoseconds to wait if the mutex is held. 0 fails immediately;
  *     MAXRTOS_TIMEOUT_INFINITE waits without limit.
  *
  * @param[in,out] table
@@ -118,12 +118,12 @@ maxrtos_status_t maxrtos_mutex_create(
  *     MAXRTOS_ERR_QUEUE_FULL if the holder could not be raised to the
  *     caller's priority because the ready queue of that priority is
  *     full. The caller is not blocked.
- *     MAXRTOS_ERR_OVERFLOW if timeout would overflow the tick counter.
+ *     MAXRTOS_ERR_OVERFLOW if timeout would overflow the kernel time.
  *     MAXRTOS_ERR_INVALID_ARG if table or out_next_id is NULL.
  */
 maxrtos_status_t maxrtos_kernel_mutex_lock(
     maxrtos_mutex_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );
@@ -187,7 +187,6 @@ void maxrtos_kernel_mutex_refresh_priorities(
  *     The owning process, or MAXRTOS_INVALID_PROCESS_ID if the mutex
  *     is unlocked or id is invalid.
  */
-maxrtos_process_id_t maxrtos_kernel_mutex_owner(
-    maxrtos_mutex_id_t id );
+maxrtos_process_id_t maxrtos_kernel_mutex_owner( maxrtos_mutex_id_t id );
 
 #endif /* MAXRTOS_KERNEL_MUTEX_H */

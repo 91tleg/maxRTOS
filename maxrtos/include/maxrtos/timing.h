@@ -4,10 +4,10 @@
  *
  * Configure a process's period and time capacity with
  * maxrtos_process_set_timing() (maxrtos/kernel/timing.h) after creating it;
- * the generated header supplies PROCESS_PERIOD_TICKS_<name> and
- * PROCESS_TIME_CAPACITY_TICKS_<name>. Then call maxrtos_periodic_wait() at the
- * end of every release. maxrtos_timed_wait() waits a number of ticks and
- * maxrtos_get_time() reads the tick counter.
+ * the generated header supplies PROCESS_PERIOD_NS_<name> and
+ * PROCESS_TIME_CAPACITY_NS_<name>. Then call maxrtos_periodic_wait() at the
+ * end of every release. maxrtos_timed_wait() waits for a duration and
+ * maxrtos_get_time() reads the time. Times are in nanoseconds.
  */
 
 #ifndef MAXRTOS_TIMING_H
@@ -31,38 +31,36 @@
 maxrtos_status_t maxrtos_periodic_wait( void );
 
 /**
- * @brief Wait for a number of ticks.
+ * @brief Wait for a duration.
  *
- * Blocks the calling process until the kernel tick counter has advanced by
- * delay_ticks, counted the way an IPC timeout is: a wait of N ticks begun when
- * maxrtos_get_time() reads T ends when it reads T + N. The call falls
- * somewhere inside a tick, so the real time waited is between N - 1 and N
- * ticks. While the process waits the CPU runs the partition's other
- * processes, or idles. The process runs again once it is READY and its
- * partition's slot is on.
+ * Blocks the calling process until maxrtos_get_time() has advanced by at
+ * least delay. The time moves in whole ticks, so a delay is rounded up to
+ * ticks. The call falls somewhere inside a tick, so the real time waited can
+ * be up to one tick less than that. While the process waits the CPU runs the
+ * partition's other processes, or idles. The process runs again once it is
+ * READY and its partition's slot is on.
  *
  * A delay of 0 does not wait. It is a rescheduling point: READY processes of
  * the same priority run first, and the caller goes behind them, exactly as
  * for maxrtos_yield().
  *
- * @param[in] delay_ticks
- *     Ticks to wait. MAXRTOS_TIMEOUT_INFINITE is rejected.
+ * @param[in] delay
+ *     Nanoseconds to wait. Negative values, including
+ *     MAXRTOS_TIMEOUT_INFINITE, are rejected.
  *
  * @return
  *     MAXRTOS_OK once the delay has passed (or at once for a delay of 0).
- *     MAXRTOS_ERR_INVALID_ARG if delay_ticks is MAXRTOS_TIMEOUT_INFINITE.
- *     MAXRTOS_ERR_OVERFLOW if the wake-up tick does not fit the counter.
+ *     MAXRTOS_ERR_INVALID_ARG if delay is negative.
+ *     MAXRTOS_ERR_OVERFLOW if the wake-up time does not fit the clock.
  */
-maxrtos_status_t maxrtos_timed_wait( maxrtos_tick_t delay_ticks );
+maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay );
 
 /**
- * @brief Read the kernel tick counter.
+ * @brief Read the system time.
  *
- * The counter starts at 0 when the scheduler starts and advances by one on
- * every tick.
- *
- * @return The current tick count.
+ * @return Nanoseconds since the scheduler started. It advances by the tick
+ *     period on every tick.
  */
-maxrtos_tick_t maxrtos_get_time( void );
+maxrtos_time_t maxrtos_get_time( void );
 
 #endif /* MAXRTOS_TIMING_H */

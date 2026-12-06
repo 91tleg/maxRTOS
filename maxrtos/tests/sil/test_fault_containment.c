@@ -444,7 +444,7 @@ static void waiter_for_faulty_sender( void * arg )
 
     ( void ) arg;
     s_wait_status = maxrtos_queue_port_receive(
-        sil_system()->port_id[ 0 ], &value, sizeof( value ), 40U );
+        sil_system()->port_id[ 0 ], &value, sizeof( value ), SIL_TICKS( 40U ) );
     s_wait_done = 1U;
 
     for( ;; )

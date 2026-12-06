@@ -150,6 +150,7 @@ def generate_header(cfg: RtosConfig, config_path: str) -> str:
         config_path=config_path,
         module_name=cfg.module_name,
         partitions=cfg.partitions,
+        tick_period_ns=cfg.tick_period_ns,
         ports=_ports(cfg),
         sampling_ports=_sampling_ports(cfg),
         limit_minimums=limit_minimums(cfg.limits),

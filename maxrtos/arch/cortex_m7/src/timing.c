@@ -20,26 +20,31 @@ maxrtos_status_t maxrtos_periodic_wait( void )
     return ( maxrtos_status_t ) r0;
 }
 
-maxrtos_status_t maxrtos_timed_wait( maxrtos_tick_t delay_ticks )
+maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay )
 {
-    register uint32_t r0 __asm( "r0" ) = ( uint32_t ) delay_ticks;
+    register uint32_t r0 __asm( "r0" ) = ( uint32_t ) delay;
+    register uint32_t r1 __asm( "r1" ) =
+        ( uint32_t ) ( ( uint64_t ) delay >> 32U );
 
-    __asm volatile( "svc %1"
+    __asm volatile( "svc %2"
                     : "+r"( r0 )
-                    : "i"( MAXRTOS_SVC_TIMED_WAIT )
+                    : "r"( r1 ), "i"( MAXRTOS_SVC_TIMED_WAIT )
                     : "memory" );
 
     return ( maxrtos_status_t ) r0;
 }
 
-maxrtos_tick_t maxrtos_get_time( void )
+maxrtos_time_t maxrtos_get_time( void )
 {
     register uint32_t r0 __asm( "r0" ) = 0U;
+    register uint32_t r1 __asm( "r1" ) = 0U;
 
-    __asm volatile( "svc %1"
-                    : "+r"( r0 )
+    __asm volatile( "svc %2"
+                    : "+r"( r0 ), "+r"( r1 )
                     : "i"( MAXRTOS_SVC_TIME_GET )
                     : "memory" );
 
-    return ( maxrtos_tick_t ) r0;
+    uint64_t const now = ( ( uint64_t ) r1 << 32U ) | r0;
+
+    return ( maxrtos_time_t ) now;
 }

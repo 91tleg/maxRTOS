@@ -43,8 +43,7 @@ void maxrtos_semaphore_pool_init( void )
     }
 }
 
-static maxrtos_semaphore_t * maxrtos_semaphore_get(
-    maxrtos_semaphore_id_t id )
+static maxrtos_semaphore_t * maxrtos_semaphore_get( maxrtos_semaphore_id_t id )
 {
     maxrtos_semaphore_t * semaphore;
 
@@ -90,17 +89,15 @@ maxrtos_status_t maxrtos_semaphore_create(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( out_id != NULL ) &&
-        ( partition_id < MAXRTOS_MAX_PARTITIONS ) &&
-        ( max_value > 0U ) &&
-        ( initial_value <= max_value ) )
+    if( ( out_id != NULL ) && ( partition_id < MAXRTOS_MAX_PARTITIONS ) &&
+        ( max_value > 0U ) && ( initial_value <= max_value ) )
     {
         size_t i;
 
         status = MAXRTOS_ERR_POOL_FULL;
 
-        for( i = 0U; ( i < MAXRTOS_MAX_SEMAPHORES ) &&
-                     ( status != MAXRTOS_OK ); i++ )
+        for( i = 0U; ( i < MAXRTOS_MAX_SEMAPHORES ) && ( status != MAXRTOS_OK );
+             i++ )
         {
             if( s_semaphore_pool[ i ].in_use == false )
             {
@@ -108,7 +105,8 @@ maxrtos_status_t maxrtos_semaphore_create(
                 s_semaphore_pool[ i ].partition_id = partition_id;
                 s_semaphore_pool[ i ].count = initial_value;
                 s_semaphore_pool[ i ].max = max_value;
-                ( void ) maxrtos_waitlist_init( &s_semaphore_pool[ i ].waiters );
+                ( void ) maxrtos_waitlist_init(
+                    &s_semaphore_pool[ i ].waiters );
 
                 *out_id = ( maxrtos_semaphore_id_t ) i;
                 status = MAXRTOS_OK;
@@ -121,7 +119,7 @@ maxrtos_status_t maxrtos_semaphore_create(
 
 maxrtos_status_t maxrtos_kernel_semaphore_wait(
     maxrtos_semaphore_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -131,7 +129,8 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( table != NULL ) && ( out_next_id != NULL ) )
+    if( ( table != NULL ) && ( out_next_id != NULL ) &&
+        ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         semaphore = maxrtos_semaphore_for_process( id, current_id );
 
@@ -144,16 +143,16 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
             semaphore->count--;
             status = MAXRTOS_OK;
         }
-        else if( timeout == 0U )
+        else if( timeout == 0 )
         {
             status = MAXRTOS_ERR_TIMEOUT;
         }
         else
         {
-            maxrtos_tick_t wake_tick;
+            maxrtos_time_t wake_time;
 
-            wake_tick = MAXRTOS_TICK_NONE;
-            status = maxrtos_kernel_tick_after( timeout, &wake_tick );
+            wake_time = MAXRTOS_TIME_NONE;
+            status = maxrtos_kernel_time_after( timeout, &wake_time );
 
             if( status == MAXRTOS_OK )
             {
@@ -166,7 +165,7 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
                     table,
                     current_id,
                     &semaphore->waiters,
-                    wake_tick,
+                    wake_time,
                     &op,
                     out_next_id );
 
@@ -226,8 +225,8 @@ maxrtos_status_t maxrtos_kernel_semaphore_signal(
             maxrtos_process_id_t waiter;
 
             waiter = MAXRTOS_INVALID_PROCESS_ID;
-            status = maxrtos_ipc_take_best_waiter(
-                &semaphore->waiters, &waiter );
+            status =
+                maxrtos_ipc_take_best_waiter( &semaphore->waiters, &waiter );
 
             if( status == MAXRTOS_OK )
             {
@@ -277,8 +276,7 @@ maxrtos_status_t maxrtos_kernel_semaphore_get_status(
     return status;
 }
 
-uint32_t maxrtos_kernel_semaphore_count(
-    maxrtos_semaphore_id_t id )
+uint32_t maxrtos_kernel_semaphore_count( maxrtos_semaphore_id_t id )
 {
     maxrtos_semaphore_t const * semaphore;
 

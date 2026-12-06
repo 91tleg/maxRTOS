@@ -35,6 +35,9 @@ _Static_assert( {{ name }} >= {{ value }}U,
 extern "C" {
 #endif
 
+/* Length of one kernel tick. Set the SysTick reload from it. */
+#define TICK_PERIOD_NS ( {{ tick_period_ns }}UL )
+
 /* Partition identifiers. */
 {% for p in partitions %}
 #define PARTITION_ID_{{ p.name }} ( ( maxrtos_partition_id_t ) {{ p.id }}U )
@@ -52,8 +55,8 @@ extern "C" {
 extern uint8_t maxrtos_stack_{{ pr.name }}[ {{ pr.stack_size }} ];
 #define PROCESS_STACK_SIZE_{{ pr.name }} ( {{ pr.stack_size }}U )
 #define PROCESS_PRIORITY_{{ pr.name }} ( {{ pr.priority }}U )
-#define PROCESS_PERIOD_TICKS_{{ pr.name }} ( {{ pr.period_ticks }}U )
-#define PROCESS_TIME_CAPACITY_TICKS_{{ pr.name }} ( {{ pr.time_capacity_ticks }}U )
+#define PROCESS_PERIOD_NS_{{ pr.name }} ( {{ pr.period_ticks * tick_period_ns }}LL )
+#define PROCESS_TIME_CAPACITY_NS_{{ pr.name }} ( {{ pr.time_capacity_ticks * tick_period_ns }}LL )
 {% endfor %}
 {% endfor %}
 {% if ports %}

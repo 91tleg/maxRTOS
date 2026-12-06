@@ -94,6 +94,7 @@
     }
   ],
   "schedule": {
+    "tick_period_ns": 1562500,
     "major_frame": [
       {
         "partition": 0,

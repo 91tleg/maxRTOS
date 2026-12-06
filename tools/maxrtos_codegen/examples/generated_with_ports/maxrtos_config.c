@@ -24,6 +24,7 @@
 #include "maxrtos/kernel/sampling_port.h"
 #include "maxrtos/kernel/semaphore.h"
 #include "maxrtos/kernel/buffer.h"
+#include "maxrtos/kernel/tick.h"
 
 #define MAXRTOS_CONFIG_HALT() \
     do { for( ;; ) { __asm volatile ( "bkpt #0" ); } } while( 0 )
@@ -211,6 +212,8 @@ void maxrtos_config_init( void )
 
     }
     maxrtos_arch_mpu_init( false );
+
+    maxrtos_kernel_tick_period_set( TICK_PERIOD_NS );
 
     {
         static maxrtos_frame_slot_t s_frame_slots[ 2 ];

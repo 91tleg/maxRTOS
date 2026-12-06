@@ -51,8 +51,8 @@ The arch layer calls the kernel; the kernel never calls the arch layer.
 2. Provide the application-owned pieces: the **startup file** (vector table
    and reset handler; a reference is in
    [`maxrtos/arch/cortex_m7/examples/startup.S`](maxrtos/arch/cortex_m7/examples/startup.S),
-   which also lists the handlers it must point at), the SysTick setup, and
-   `main`.
+   which also lists the handlers it must point at), the SysTick setup (at the
+   module's `TICK_PERIOD_NS`), and `main`.
 3. In `main`: call `maxrtos_config_init()`, create your processes,
    then `maxrtos_scheduler_start()`.
 

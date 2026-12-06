@@ -33,7 +33,7 @@ def _base():
             {"id": 1, "name": "b", "mpu": {}, "processes": [_proc("b1")]},
             {"id": 2, "name": "c", "mpu": {}, "processes": [_proc("c1")]},
         ],
-        "schedule": {"major_frame": [
+        "schedule": {"tick_period_ns": 1000000, "major_frame": [
             {"partition": 0, "duration_ticks": 2},
             {"partition": 1, "duration_ticks": 2},
             {"partition": 2, "duration_ticks": 2},

@@ -37,6 +37,16 @@
 
 static void maxrtos_arch_svc_invalid( void );
 
+/* A 64-bit time argument arrives as two registers. */
+static maxrtos_time_t maxrtos_arch_svc_time_arg(
+    uint32_t low,
+    uint32_t high )
+{
+    uint64_t const bits = ( ( uint64_t ) high << 32U ) | low;
+
+    return ( maxrtos_time_t ) bits;
+}
+
 static void maxrtos_arch_svc_yield( uint32_t * stacked_args );
 
 MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_queue_send(
@@ -308,7 +318,7 @@ static void maxrtos_arch_svc_queue_send( uint32_t * stacked_args )
     maxrtos_queue_port_id_t port_id;
     uint32_t message_address;
     uint32_t message_size;
-    maxrtos_tick_t timeout;
+    maxrtos_time_t timeout;
     maxrtos_process_control_block_t const * current_pcb;
     maxrtos_partition_table_t * partition_table;
     maxrtos_process_id_t next_id;
@@ -317,7 +327,7 @@ static void maxrtos_arch_svc_queue_send( uint32_t * stacked_args )
     port_id = ( maxrtos_queue_port_id_t ) stacked_args[ 0 ];
     message_address = stacked_args[ 1 ];
     message_size = stacked_args[ 2 ];
-    timeout = ( maxrtos_tick_t ) stacked_args[ 3 ];
+    timeout = maxrtos_arch_svc_time_arg( stacked_args[ 3 ], stacked_args[ 4 ] );
 
     current_pcb = maxrtos_arch_get_current_pcb();
     partition_table = maxrtos_arch_get_partition_table();
@@ -357,7 +367,7 @@ static void maxrtos_arch_svc_queue_receive( uint32_t * stacked_args )
     maxrtos_queue_port_id_t port_id;
     uint32_t buffer_address;
     uint32_t buffer_size;
-    maxrtos_tick_t timeout;
+    maxrtos_time_t timeout;
     maxrtos_process_control_block_t const * current_pcb;
     maxrtos_partition_table_t * partition_table;
     maxrtos_process_id_t next_id;
@@ -366,7 +376,7 @@ static void maxrtos_arch_svc_queue_receive( uint32_t * stacked_args )
     port_id = ( maxrtos_queue_port_id_t ) stacked_args[ 0 ];
     buffer_address = stacked_args[ 1 ];
     buffer_size = stacked_args[ 2 ];
-    timeout = ( maxrtos_tick_t ) stacked_args[ 3 ];
+    timeout = maxrtos_arch_svc_time_arg( stacked_args[ 3 ], stacked_args[ 4 ] );
 
     current_pcb = maxrtos_arch_get_current_pcb();
     partition_table = maxrtos_arch_get_partition_table();
@@ -483,9 +493,9 @@ static void maxrtos_arch_svc_timed_wait( uint32_t * stacked_args )
     maxrtos_process_id_t next_id;
     maxrtos_status_t status;
 
-    maxrtos_tick_t delay_ticks;
+    maxrtos_time_t delay;
 
-    delay_ticks = ( maxrtos_tick_t ) stacked_args[ 0 ];
+    delay = maxrtos_arch_svc_time_arg( stacked_args[ 0 ], stacked_args[ 1 ] );
     current_pcb = maxrtos_arch_get_current_pcb();
     partition_table = maxrtos_arch_get_partition_table();
     next_id = MAXRTOS_INVALID_PROCESS_ID;
@@ -497,12 +507,12 @@ static void maxrtos_arch_svc_timed_wait( uint32_t * stacked_args )
     else
     {
         status = maxrtos_kernel_timed_wait(
-            partition_table, current_pcb->id, delay_ticks, &next_id );
+            partition_table, current_pcb->id, delay, &next_id );
     }
 
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 
-    if( ( status == MAXRTOS_OK ) && ( delay_ticks == 0U ) )
+    if( ( status == MAXRTOS_OK ) && ( delay == 0 ) )
     {
         /* A zero delay lets processes of the same priority take turns. The
          * caller's result (OK) is already in its frame. */
@@ -620,7 +630,11 @@ static void maxrtos_arch_svc_sampling_read( uint32_t * stacked_args )
 
 static void maxrtos_arch_svc_time_get( uint32_t * stacked_args )
 {
-    stacked_args[ 0 ] = ( uint32_t ) maxrtos_kernel_tick_now();
+    uint64_t const now = ( uint64_t ) maxrtos_kernel_time_now();
+
+    /* Returned in r0 (low) and r1 (high). */
+    stacked_args[ 0 ] = ( uint32_t ) now;
+    stacked_args[ 1 ] = ( uint32_t ) ( now >> 32U );
 }
 
 static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
@@ -644,7 +658,7 @@ static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
          * the caller's partition, so no address needs validating. */
         status = maxrtos_kernel_mutex_lock(
             ( maxrtos_mutex_id_t ) stacked_args[ 0 ],
-            ( maxrtos_tick_t ) stacked_args[ 1 ],
+            maxrtos_arch_svc_time_arg( stacked_args[ 1 ], stacked_args[ 2 ] ),
             partition_table,
             current_pcb->id,
             &next_id );
@@ -700,7 +714,7 @@ static void maxrtos_arch_svc_semaphore_wait( uint32_t * stacked_args )
          * partition, so no address needs validating. */
         status = maxrtos_kernel_semaphore_wait(
             ( maxrtos_semaphore_id_t ) stacked_args[ 0 ],
-            ( maxrtos_tick_t ) stacked_args[ 1 ],
+            maxrtos_arch_svc_time_arg( stacked_args[ 1 ], stacked_args[ 2 ] ),
             partition_table,
             current_pcb->id,
             &next_id );
@@ -738,7 +752,7 @@ static void maxrtos_arch_svc_buffer_send( uint32_t * stacked_args )
     maxrtos_buffer_id_t id;
     uint32_t message_address;
     uint32_t message_size;
-    maxrtos_tick_t timeout;
+    maxrtos_time_t timeout;
     maxrtos_process_control_block_t const * current_pcb;
     maxrtos_partition_table_t * partition_table;
     maxrtos_process_id_t next_id;
@@ -747,7 +761,7 @@ static void maxrtos_arch_svc_buffer_send( uint32_t * stacked_args )
     id = ( maxrtos_buffer_id_t ) stacked_args[ 0 ];
     message_address = stacked_args[ 1 ];
     message_size = stacked_args[ 2 ];
-    timeout = ( maxrtos_tick_t ) stacked_args[ 3 ];
+    timeout = maxrtos_arch_svc_time_arg( stacked_args[ 3 ], stacked_args[ 4 ] );
 
     current_pcb = maxrtos_arch_get_current_pcb();
     partition_table = maxrtos_arch_get_partition_table();
@@ -787,7 +801,7 @@ static void maxrtos_arch_svc_buffer_receive( uint32_t * stacked_args )
     maxrtos_buffer_id_t id;
     uint32_t buffer_address;
     uint32_t buffer_size;
-    maxrtos_tick_t timeout;
+    maxrtos_time_t timeout;
     maxrtos_process_control_block_t const * current_pcb;
     maxrtos_partition_table_t * partition_table;
     maxrtos_process_id_t next_id;
@@ -796,7 +810,7 @@ static void maxrtos_arch_svc_buffer_receive( uint32_t * stacked_args )
     id = ( maxrtos_buffer_id_t ) stacked_args[ 0 ];
     buffer_address = stacked_args[ 1 ];
     buffer_size = stacked_args[ 2 ];
-    timeout = ( maxrtos_tick_t ) stacked_args[ 3 ];
+    timeout = maxrtos_arch_svc_time_arg( stacked_args[ 3 ], stacked_args[ 4 ] );
 
     current_pcb = maxrtos_arch_get_current_pcb();
     partition_table = maxrtos_arch_get_partition_table();

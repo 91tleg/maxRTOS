@@ -28,7 +28,7 @@ typedef struct
  * @brief Take one unit, waiting if none is available.
  *
  * @param id       Semaphore handle. Must belong to the caller's partition.
- * @param timeout  Ticks to wait: 0 polls, MAXRTOS_TIMEOUT_INFINITE waits
+ * @param timeout  Nanoseconds to wait: 0 polls, MAXRTOS_TIMEOUT_INFINITE waits
  *                 without limit.
  *
  * @return MAXRTOS_OK if a unit was taken.
@@ -38,7 +38,7 @@ typedef struct
  */
 maxrtos_status_t maxrtos_semaphore_wait(
     maxrtos_semaphore_id_t id,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Give one unit, waking the highest-priority waiter if any.
@@ -50,8 +50,7 @@ maxrtos_status_t maxrtos_semaphore_wait(
  * @return MAXRTOS_ERR_INVALID_ID if the handle is invalid or belongs to
  *         another partition.
  */
-maxrtos_status_t maxrtos_semaphore_signal(
-    maxrtos_semaphore_id_t id );
+maxrtos_status_t maxrtos_semaphore_signal( maxrtos_semaphore_id_t id );
 
 /**
  * @brief Read a semaphore's value, maximum and number of waiters.
