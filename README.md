@@ -20,7 +20,7 @@ C and a linker script at build time.
   kernel, in memory no partition can map; the module lists which partitions may
   send (write) on it and which may receive (read).
 - **Health monitor:** per-partition recovery policy per fault class
-  (restart process, halt partition, ignore), including deadline misses.
+  (restart process, halt partition), including deadline misses.
   When the kernel cannot continue (a fault it cannot attribute to a process,
   or a failure of the recovery path) it calls `maxrtos_arch_fatal()`, a weak
   function that halts by default. Define your own to log and reset. The kernel
