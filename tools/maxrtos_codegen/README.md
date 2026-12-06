@@ -15,9 +15,9 @@ maxrtos partitioned application, from a single JSON config.
 ## What it deliberately does NOT generate
 
 - **Board bring-up** (clocks, GPIO, pin muxing) — that's your `board_init()`.
-- **SysTick timing** (`SYSTICK_HZ`, `CPU_CLOCK_HZ`, reload/enable) — this
-  depends on your board's clock tree, not the partition config. Configure it
-  yourself and route `SysTick_Handler()` to `maxrtos_arch_systick()` after
+- **SysTick setup** (clock source, reload, enable): this depends on your
+  board's clock tree. Compute the reload from `TICK_PERIOD_NS` and your core
+  clock, and route `SysTick_Handler()` to `maxrtos_arch_systick()` after
   calling `maxrtos_config_init()`.
 - **Process entry-point bodies** — write `process_p0_entry()` etc. yourself
   and pass them to `maxrtos_process_create()`.
@@ -179,6 +179,10 @@ See `examples/example_module.json`. Key sections:
   privileged code able to reach all memory no region covers. If a fault occurs,
   read `g_maxrtos_arch_last_fault` in a debugger: `mmfar` is the refused
   address.
+- `schedule.tick_period_ns` (required): length of one kernel tick in
+  nanoseconds. Every duration given in ticks is a multiple of it. The generated
+  header has `TICK_PERIOD_NS`; set the SysTick reload from it, since the kernel
+  cannot check the timer.
 - `schedule.major_frame[]`: ordered `{partition, duration_ticks}` slots.
 - `mpu.regions[]`: background MPU regions (flash, peripheral space, etc.)
   independent of any partition. `size` must be a power of two and `base`

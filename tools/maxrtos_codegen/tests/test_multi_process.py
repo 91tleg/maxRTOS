@@ -29,7 +29,7 @@ def _base(partitions=None):
             {"id": 0, "name": "a", "mpu": {}, "processes": [_proc("a1")]},
             {"id": 1, "name": "b", "mpu": {}, "processes": [_proc("b1")]},
         ],
-        "schedule": {"major_frame": [
+        "schedule": {"tick_period_ns": 1000000, "major_frame": [
             {"partition": 0, "duration_ticks": 2},
             {"partition": 1, "duration_ticks": 2},
         ]},
@@ -418,3 +418,25 @@ def test_an_unprivileged_region_past_the_stack_domains_is_fine():
          "executable": False}
     )
     load_config(raw)
+
+
+def test_tick_period_is_emitted_in_the_header():
+    raw = _base()
+    raw["schedule"]["tick_period_ns"] = 800000
+    header = generate_header(load_config(raw), "module.json")
+    assert "#define TICK_PERIOD_NS ( 800000UL )" in header
+
+
+def test_tick_period_is_required():
+    raw = _base()
+    del raw["schedule"]["tick_period_ns"]
+    with pytest.raises(ConfigError, match="tick_period_ns"):
+        load_config(raw)
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2**32, 1.5, "1000", True])
+def test_bad_tick_period(bad):
+    raw = _base()
+    raw["schedule"]["tick_period_ns"] = bad
+    with pytest.raises(ConfigError, match="tick_period_ns"):
+        load_config(raw)

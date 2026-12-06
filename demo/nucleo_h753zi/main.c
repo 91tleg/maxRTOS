@@ -36,10 +36,21 @@
 #define LED_LD1_PIN ( 0U )
 #define LED_LD3_PIN ( 14U )
 
-#define SYSTICK_HZ ( 100U )
 /* The core clock. This demo does not set up the clock, so the core stays on
  * the HSI it starts on: 64 MHz. */
 #define CPU_CLOCK_HZ ( 64000000UL )
+
+/* Core cycles in the module's tick period. SysTick counts 24 bits. */
+#define NS_PER_SECOND ( 1000000000ULL )
+#define TICK_CYCLES                                                            \
+    ( ( ( uint64_t ) CPU_CLOCK_HZ * TICK_PERIOD_NS ) / NS_PER_SECOND )
+
+_Static_assert(
+    ( ( ( uint64_t ) CPU_CLOCK_HZ * TICK_PERIOD_NS ) % NS_PER_SECOND ) == 0U,
+    "tick_period_ns is not a whole number of core cycles" );
+_Static_assert(
+    ( TICK_CYCLES >= 2U ) && ( TICK_CYCLES <= 0x1000000ULL ),
+    "tick_period_ns is outside the SysTick range" );
 
 #define SYSTICK_BASE ( 0xE000E010UL )
 #define SYSTICK_CTRL ( *( volatile uint32_t * ) ( SYSTICK_BASE + 0x00UL ) )
@@ -56,7 +67,7 @@ static void board_systick_init( void )
 {
     uint32_t reload;
 
-    reload = ( uint32_t ) ( CPU_CLOCK_HZ / SYSTICK_HZ ) - 1U;
+    reload = ( uint32_t ) TICK_CYCLES - 1U;
 
     SYSTICK_CTRL = 0U;
     SYSTICK_LOAD = reload;
@@ -95,9 +106,9 @@ static void led_ld2_toggle( void )
     GPIOE_ODR ^= ( 1UL << LED_LD2_PIN );
 }
 
-/* Ticks each process waits between toggles: 0.5 s at SYSTICK_HZ. A waiting
- * process gives the CPU to the partition's other process, or the CPU idles. */
-#define BLINK_TICKS ( 50U )
+/* Ticks each process waits between toggles: 0.5 s. A waiting process gives
+ * the CPU to the partition's other process, or the CPU idles. */
+#define BLINK_TICKS ( 500000000UL / TICK_PERIOD_NS )
 
 /* The sender never waits: if the queue is full the message is dropped. The
  * receiver blocks until a message arrives. Blocking needs another READY

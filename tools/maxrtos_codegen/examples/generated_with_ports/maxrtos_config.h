@@ -45,6 +45,9 @@ _Static_assert( MAXRTOS_MAX_SAMPLING_PORTS >= 1U,
 extern "C" {
 #endif
 
+/* Length of one kernel tick. Set the SysTick reload from it. */
+#define TICK_PERIOD_NS ( 1000000UL )
+
 /* Partition identifiers. */
 #define PARTITION_ID_control ( ( maxrtos_partition_id_t ) 0U )
 #define PARTITION_ID_application ( ( maxrtos_partition_id_t ) 1U )

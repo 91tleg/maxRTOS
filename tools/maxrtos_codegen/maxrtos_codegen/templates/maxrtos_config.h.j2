@@ -35,6 +35,9 @@ _Static_assert( {{ name }} >= {{ value }}U,
 extern "C" {
 #endif
 
+/* Length of one kernel tick. Set the SysTick reload from it. */
+#define TICK_PERIOD_NS ( {{ tick_period_ns }}UL )
+
 /* Partition identifiers. */
 {% for p in partitions %}
 #define PARTITION_ID_{{ p.name }} ( ( maxrtos_partition_id_t ) {{ p.id }}U )

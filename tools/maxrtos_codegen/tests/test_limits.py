@@ -31,7 +31,7 @@ def _base(partitions=None, schedule=None):
             {"id": 1, "name": "b", "mpu": {}, "processes": [_proc("b1", 7)]},
         ],
         "schedule": schedule
-        or {"major_frame": [
+        or {"tick_period_ns": 1000000, "major_frame": [
             {"partition": 0, "duration_ticks": 2},
             {"partition": 1, "duration_ticks": 2},
         ]},
@@ -57,7 +57,7 @@ def test_partition_count_follows_the_highest_id():
     raw = _base([
         {"id": 0, "name": "a", "mpu": {}, "processes": [_proc("a1")]},
         {"id": 3, "name": "b", "mpu": {}, "processes": [_proc("b1")]},
-    ], {"major_frame": [{"partition": 0, "duration_ticks": 1}, {"partition": 3, "duration_ticks": 1}]})
+    ], {"tick_period_ns": 1000000, "major_frame": [{"partition": 0, "duration_ticks": 1}, {"partition": 3, "duration_ticks": 1}]})
     assert load_config(raw).limits.max_partitions == 4
 
 
@@ -65,7 +65,7 @@ def test_partition_count_follows_the_highest_id():
 def test_ready_queue_depth_is_a_power_of_two(count, depth):
     raw = _base([
         {"id": 0, "name": "a", "mpu": {}, "processes": [_proc(f"p{i}") for i in range(count)]},
-    ], {"major_frame": [{"partition": 0, "duration_ticks": 1}]})
+    ], {"tick_period_ns": 1000000, "major_frame": [{"partition": 0, "duration_ticks": 1}]})
     assert load_config(raw).limits.max_ready_per_priority == depth
 
 
@@ -111,13 +111,13 @@ def test_limits_must_be_an_object():
 def test_partition_id_beyond_the_kernel_maximum_is_rejected():
     raw = _base([
         {"id": 8, "name": "a", "mpu": {}, "processes": [_proc("a1")]},
-    ], {"major_frame": [{"partition": 8, "duration_ticks": 1}]})
+    ], {"tick_period_ns": 1000000, "major_frame": [{"partition": 8, "duration_ticks": 1}]})
     with pytest.raises(ConfigError, match="MAXRTOS_MAX_PARTITIONS"):
         load_config(raw)
 
 
 def test_too_many_frame_slots_are_rejected():
-    raw = _base(schedule={"major_frame": [{"partition": 0, "duration_ticks": 1}] * 17})
+    raw = _base(schedule={"tick_period_ns": 1000000, "major_frame": [{"partition": 0, "duration_ticks": 1}] * 17})
     with pytest.raises(ConfigError, match="MAXRTOS_MAX_FRAME_SLOTS"):
         load_config(raw)
 
