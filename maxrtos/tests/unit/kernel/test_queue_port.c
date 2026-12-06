@@ -671,14 +671,14 @@ static void test_timed_wait_expires_with_timeout( void )
     ( void ) add_process( 1U, 0U );
     assert( start_partition( 0U ) == a );
 
-    now = maxrtos_kernel_tick_now();
+    now = maxrtos_kernel_time_now();
     assert(
         maxrtos_kernel_queue_port_receive(
             s_port, &rx, sizeof( rx ), 3U, &s_table, a, &next_id ) ==
         MAXRTOS_PENDING );
 
     pcb_a = maxrtos_process_get( a );
-    assert( pcb_a->wake_tick == now + 3U );
+    assert( pcb_a->wake_time == now + 3U );
 
     assert( maxrtos_ipc_expire_timeouts( &s_table, now + 2U ) == 0U );
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_BLOCKED );
@@ -688,7 +688,7 @@ static void test_timed_wait_expires_with_timeout( void )
     assert( pcb_a->ipc_result_pending == true );
     assert( pcb_a->ipc_result == MAXRTOS_ERR_TIMEOUT );
     assert( pcb_a->waitlist == NULL );
-    assert( pcb_a->wake_tick == MAXRTOS_TIME_NONE );
+    assert( pcb_a->wake_time == MAXRTOS_TIME_NONE );
     assert( waiting_receivers( 0U ) == 0U );
 
     /* Expiring again is a no-op. */

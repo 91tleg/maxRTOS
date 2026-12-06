@@ -20,13 +20,10 @@ maxrtos_status_t maxrtos_buffer_send(
     register uint32_t r2 __asm( "r2" ) = ( uint32_t ) message_size;
     register uint32_t r3 __asm( "r3" ) = ( uint32_t ) timeout;
 
-    __asm volatile (
+    __asm volatile(
         "svc %4"
-        : "+r" ( r0 )
-        : "r" ( r1 ),
-          "r" ( r2 ),
-          "r" ( r3 ),
-          "i" ( MAXRTOS_SVC_BUFFER_SEND )
+        : "+r"( r0 )
+        : "r"( r1 ), "r"( r2 ), "r"( r3 ), "i"( MAXRTOS_SVC_BUFFER_SEND )
         : "memory" );
 
     return ( maxrtos_status_t ) r0;
@@ -43,13 +40,10 @@ maxrtos_status_t maxrtos_buffer_receive(
     register uint32_t r2 __asm( "r2" ) = ( uint32_t ) buffer_size;
     register uint32_t r3 __asm( "r3" ) = ( uint32_t ) timeout;
 
-    __asm volatile (
+    __asm volatile(
         "svc %4"
-        : "+r" ( r0 )
-        : "r" ( r1 ),
-          "r" ( r2 ),
-          "r" ( r3 ),
-          "i" ( MAXRTOS_SVC_BUFFER_RECEIVE )
+        : "+r"( r0 )
+        : "r"( r1 ), "r"( r2 ), "r"( r3 ), "i"( MAXRTOS_SVC_BUFFER_RECEIVE )
         : "memory" );
 
     return ( maxrtos_status_t ) r0;
@@ -62,12 +56,10 @@ maxrtos_status_t maxrtos_buffer_get_status(
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;
     register uint32_t r1 __asm( "r1" ) = ( uint32_t ) status;
 
-    __asm volatile (
-        "svc %2"
-        : "+r" ( r0 )
-        : "r" ( r1 ),
-          "i" ( MAXRTOS_SVC_BUFFER_STATUS )
-        : "memory" );
+    __asm volatile( "svc %2"
+                    : "+r"( r0 )
+                    : "r"( r1 ), "i"( MAXRTOS_SVC_BUFFER_STATUS )
+                    : "memory" );
 
     return ( maxrtos_status_t ) r0;
 }

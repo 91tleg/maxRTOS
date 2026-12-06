@@ -20,7 +20,7 @@ _Static_assert(
 static uint32_t s_pending_misses = 0U;
 
 /* Lower bound on the tick of the next timed event (IPC timeout, periodic
- * release or deadline). Every site that sets a wake_tick or deadline_time
+ * release or deadline). Every site that sets a wake_time or deadline_time
  * lowers it through maxrtos_kernel_timing_note_due(); the tick handler scans
  * the process pool only once the tick reaches it, then recomputes it. It
  * starts at 0 so the first tick after a reset scans and establishes it. */
@@ -32,11 +32,11 @@ void maxrtos_kernel_timing_reset( void )
     s_next_due = 0;
 }
 
-void maxrtos_kernel_timing_note_due( maxrtos_time_t tick )
+void maxrtos_kernel_timing_note_due( maxrtos_time_t time )
 {
-    if( ( tick != MAXRTOS_TIME_NONE ) && ( tick < s_next_due ) )
+    if( ( time != MAXRTOS_TIME_NONE ) && ( time < s_next_due ) )
     {
-        s_next_due = tick;
+        s_next_due = time;
     }
 }
 
@@ -57,9 +57,9 @@ void maxrtos_kernel_timing_refresh_due( void )
 
         if( pcb != NULL )
         {
-            if( pcb->wake_tick < earliest )
+            if( pcb->wake_time < earliest )
             {
-                earliest = pcb->wake_tick;
+                earliest = pcb->wake_time;
             }
 
             if( pcb->deadline_time < earliest )
@@ -121,7 +121,7 @@ maxrtos_status_t maxrtos_process_set_timing(
     {
         pcb->period = period_ticks;
         pcb->time_capacity = time_capacity_ticks;
-        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_tick_now() );
+        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
         status = MAXRTOS_OK;
     }
 
@@ -172,7 +172,7 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
             maxrtos_time_t now;
             maxrtos_time_t next_release;
 
-            now = maxrtos_kernel_tick_now();
+            now = maxrtos_kernel_time_now();
             next_release = pcb->release_time + ( maxrtos_time_t ) pcb->period;
 
             /* The release is complete: its deadline is met. */
@@ -204,7 +204,7 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
                 if( status == MAXRTOS_OK )
                 {
                     pcb->periodic_waiting = true;
-                    pcb->wake_tick = next_release;
+                    pcb->wake_time = next_release;
                     maxrtos_kernel_timing_note_due( next_release );
                     status = MAXRTOS_PENDING;
                 }
@@ -228,10 +228,10 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
 {
     maxrtos_status_t status;
     maxrtos_process_control_block_t * pcb;
-    maxrtos_time_t wake_tick;
+    maxrtos_time_t wake_time;
 
     status = MAXRTOS_ERR_INVALID_ARG;
-    wake_tick = MAXRTOS_TIME_NONE;
+    wake_time = MAXRTOS_TIME_NONE;
 
     if( ( table != NULL ) && ( out_next_id != NULL ) &&
         ( delay_ticks != MAXRTOS_TIMEOUT_INFINITE ) )
@@ -253,7 +253,7 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
         }
         else
         {
-            status = maxrtos_kernel_tick_after( delay_ticks, &wake_tick );
+            status = maxrtos_kernel_time_after( delay_ticks, &wake_time );
 
             if( status == MAXRTOS_OK )
             {
@@ -274,8 +274,8 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
                 if( status == MAXRTOS_OK )
                 {
                     pcb->timed_waiting = true;
-                    pcb->wake_tick = wake_tick;
-                    maxrtos_kernel_timing_note_due( wake_tick );
+                    pcb->wake_time = wake_time;
+                    maxrtos_kernel_timing_note_due( wake_time );
                     status = MAXRTOS_PENDING;
                 }
             }
@@ -299,10 +299,10 @@ size_t maxrtos_kernel_release_periodic(
 
         if( ( pcb != NULL ) &&
             ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
-            ( pcb->periodic_waiting == true ) && ( now >= pcb->wake_tick ) )
+            ( pcb->periodic_waiting == true ) && ( now >= pcb->wake_time ) )
         {
-            pcb->release_time = pcb->wake_tick;
-            pcb->wake_tick = MAXRTOS_TIME_NONE;
+            pcb->release_time = pcb->wake_time;
+            pcb->wake_time = MAXRTOS_TIME_NONE;
             pcb->periodic_waiting = false;
             arm_deadline( pcb );
 
@@ -314,9 +314,9 @@ size_t maxrtos_kernel_release_periodic(
         else if(
             ( pcb != NULL ) &&
             ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
-            ( pcb->timed_waiting == true ) && ( now >= pcb->wake_tick ) )
+            ( pcb->timed_waiting == true ) && ( now >= pcb->wake_time ) )
         {
-            pcb->wake_tick = MAXRTOS_TIME_NONE;
+            pcb->wake_time = MAXRTOS_TIME_NONE;
             pcb->timed_waiting = false;
 
             if( maxrtos_ipc_resolve( table, id, MAXRTOS_OK ) == MAXRTOS_OK )

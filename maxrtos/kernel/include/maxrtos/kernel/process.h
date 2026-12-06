@@ -84,7 +84,7 @@ typedef struct process_control_block_s
      * MAXRTOS_TIME_NONE indicates that no timed wait is active.
      * The value is not meaningful when it is MAXRTOS_TIME_NONE.
      */
-    maxrtos_time_t wake_tick;
+    maxrtos_time_t wake_time;
 
     /**
      * @brief Wait list containing this process while it is blocked.
@@ -147,7 +147,7 @@ typedef struct process_control_block_s
      * expires, or MAXRTOS_TIME_NONE when none is armed. periodic_waiting
      * is true while the process is blocked until its next release, and
      * timed_waiting while it is blocked in maxrtos_timed_wait() until
-     * wake_tick. deadline_misses counts misses since the process was created.
+     * wake_time. deadline_misses counts misses since the process was created.
      */
     maxrtos_tick_t period;
     maxrtos_tick_t time_capacity;

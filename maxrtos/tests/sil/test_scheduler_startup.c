@@ -163,7 +163,7 @@ static void test_frame_begins_at_tick_zero_with_the_first_slot( void )
     SIL_EXPECT_EQ( sim_partition_at_tick( 4U ), 0 );
     SIL_EXPECT_EQ( sim_partition_at_tick( 5U ), 1 );
     SIL_EXPECT_EQ(
-        maxrtos_kernel_tick_now(),
+        maxrtos_kernel_time_now(),
         sim_tick() + 1U ); /* tick 0 was processed by start */
     sim_shutdown();
 }

@@ -50,8 +50,7 @@ maxrtos_status_t maxrtos_semaphore_wait(
  * @return MAXRTOS_ERR_INVALID_ID if the handle is invalid or belongs to
  *         another partition.
  */
-maxrtos_status_t maxrtos_semaphore_signal(
-    maxrtos_semaphore_id_t id );
+maxrtos_status_t maxrtos_semaphore_signal( maxrtos_semaphore_id_t id );
 
 /**
  * @brief Read a semaphore's value, maximum and number of waiters.

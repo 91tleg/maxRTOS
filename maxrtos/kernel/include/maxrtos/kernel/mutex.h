@@ -187,7 +187,6 @@ void maxrtos_kernel_mutex_refresh_priorities(
  *     The owning process, or MAXRTOS_INVALID_PROCESS_ID if the mutex
  *     is unlocked or id is invalid.
  */
-maxrtos_process_id_t maxrtos_kernel_mutex_owner(
-    maxrtos_mutex_id_t id );
+maxrtos_process_id_t maxrtos_kernel_mutex_owner( maxrtos_mutex_id_t id );
 
 #endif /* MAXRTOS_KERNEL_MUTEX_H */

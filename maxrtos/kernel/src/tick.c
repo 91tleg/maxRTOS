@@ -6,7 +6,7 @@
  * maxrtos_kernel_on_tick() advances the kernel tick by one.
  *
  * Kernel services such as timed waits can query the current tick
- * through maxrtos_kernel_tick_now() without requiring the tick
+ * through maxrtos_kernel_time_now() without requiring the tick
  * value.
  */
 
@@ -20,7 +20,7 @@
 
 /* A 64-bit read is not atomic. The kernel reads this only where a tick
  * update cannot be half done; application interrupt handlers must not. */
-static maxrtos_time_t s_current_tick = 0;
+static maxrtos_time_t s_now = 0;
 
 /* Position in the major frame. Avoids a 64-bit modulo on every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
@@ -36,7 +36,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     status = maxrtos_frame_partition_at_tick(
         sched, s_frame_tick, &active_partition_id );
 
-    s_current_tick++;
+    s_now++;
     s_frame_tick++;
 
     if( ( sched != NULL ) &&
@@ -47,19 +47,19 @@ maxrtos_status_t maxrtos_kernel_on_tick(
 
     /* The scans below walk the whole process pool, so they run only when a
      * timeout, release or deadline can actually be due. */
-    if( maxrtos_kernel_timing_is_due( s_current_tick ) )
+    if( maxrtos_kernel_timing_is_due( s_now ) )
     {
         /* Resume processes whose timed IPC wait has expired before choosing
          * what to run, so a timed-out process can run in its own slot. A
          * wait of N ticks, started when the tick counter read T, expires
          * when the counter reaches T + N. */
-        ( void ) maxrtos_ipc_expire_timeouts( table, s_current_tick );
+        ( void ) maxrtos_ipc_expire_timeouts( table, s_now );
 
         /* Periodic releases first, so a process released at this tick is
          * judged against its new deadline; then record any deadline that
          * has passed. */
-        ( void ) maxrtos_kernel_release_periodic( table, s_current_tick );
-        ( void ) maxrtos_kernel_check_deadlines( table, s_current_tick );
+        ( void ) maxrtos_kernel_release_periodic( table, s_now );
+        ( void ) maxrtos_kernel_check_deadlines( table, s_now );
 
         maxrtos_kernel_timing_refresh_due();
     }
@@ -73,50 +73,48 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     return status;
 }
 
-maxrtos_status_t maxrtos_kernel_tick_after(
+maxrtos_status_t maxrtos_kernel_time_after(
     maxrtos_tick_t timeout,
-    maxrtos_time_t * out_wake_tick )
+    maxrtos_time_t * out_wake_time )
 {
     maxrtos_status_t status;
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( out_wake_tick != NULL )
+    if( out_wake_time != NULL )
     {
         status = MAXRTOS_OK;
 
         if( timeout == MAXRTOS_TIMEOUT_INFINITE )
         {
-            *out_wake_tick = MAXRTOS_TIME_NONE;
+            *out_wake_time = MAXRTOS_TIME_NONE;
         }
-        else if(
-            ( maxrtos_time_t ) timeout >=
-            ( MAXRTOS_TIME_NONE - s_current_tick ) )
+        else if( ( maxrtos_time_t ) timeout >= ( MAXRTOS_TIME_NONE - s_now ) )
         {
             status = MAXRTOS_ERR_OVERFLOW;
         }
         else
         {
-            *out_wake_tick = s_current_tick + ( maxrtos_time_t ) timeout;
+            *out_wake_time = s_now + ( maxrtos_time_t ) timeout;
         }
     }
 
     return status;
 }
 
-maxrtos_time_t maxrtos_kernel_tick_now( void )
+maxrtos_time_t maxrtos_kernel_time_now( void )
 {
-    return s_current_tick;
+    return s_now;
 }
 
 void maxrtos_kernel_tick_reset( void )
 {
-    maxrtos_kernel_tick_set( 0 );
+    maxrtos_kernel_time_set( 0 );
 }
 
-void maxrtos_kernel_tick_set( maxrtos_time_t now )
+void maxrtos_kernel_time_set( maxrtos_time_t now )
 {
-    s_current_tick = now;
+    s_now = now;
     s_frame_tick = 0U;
 
     /* The due bound was in the old timeline: scan on the next tick. */

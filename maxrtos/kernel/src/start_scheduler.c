@@ -6,7 +6,7 @@
  * from tick zero and obtaining the first process to execute.
  */
 
- #include "maxrtos/kernel/start_scheduler.h"
+#include "maxrtos/kernel/start_scheduler.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 
@@ -20,8 +20,7 @@ maxrtos_status_t maxrtos_kernel_start_scheduler(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( frame_schedule != NULL ) &&
-        ( partition_table != NULL ) &&
+    if( ( frame_schedule != NULL ) && ( partition_table != NULL ) &&
         ( out_first_pcb != NULL ) )
     {
         /* The major frame begins at tick zero. */
@@ -29,9 +28,7 @@ maxrtos_status_t maxrtos_kernel_start_scheduler(
         maxrtos_kernel_rearm_all_timing();
 
         status = maxrtos_kernel_on_tick(
-            frame_schedule,
-            partition_table,
-            &first_id );
+            frame_schedule, partition_table, &first_id );
 
         if( status == MAXRTOS_OK )
         {

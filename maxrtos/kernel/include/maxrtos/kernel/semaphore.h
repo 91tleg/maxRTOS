@@ -127,8 +127,7 @@ maxrtos_status_t maxrtos_kernel_semaphore_signal(
  * @return
  *     The count, or 0 if id is invalid.
  */
-uint32_t maxrtos_kernel_semaphore_count(
-    maxrtos_semaphore_id_t id );
+uint32_t maxrtos_kernel_semaphore_count( maxrtos_semaphore_id_t id );
 
 /**
  * @brief Read a semaphore's value, maximum and number of waiters.

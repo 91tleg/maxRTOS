@@ -45,7 +45,6 @@ maxrtos_status_t maxrtos_mutex_lock(
  * @return MAXRTOS_ERR_INVALID_ID if the handle is invalid or belongs to
  *         another partition.
  */
-maxrtos_status_t maxrtos_mutex_unlock(
-    maxrtos_mutex_id_t id );
+maxrtos_status_t maxrtos_mutex_unlock( maxrtos_mutex_id_t id );
 
 #endif /* MAXRTOS_MUTEX_H */

@@ -3,7 +3,7 @@
  * @brief Interface for starting the MAXRTOS scheduler.
  */
 
- #ifndef MAXRTOS_KERNEL_START_SCHEDULER_H
+#ifndef MAXRTOS_KERNEL_START_SCHEDULER_H
 #define MAXRTOS_KERNEL_START_SCHEDULER_H
 
 #include "maxrtos/kernel/frame.h"

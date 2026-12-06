@@ -134,7 +134,7 @@ maxrtos_status_t maxrtos_buffer_create(
  *     not block, or the caller cannot block because no other process in
  *     its partition is READY.
  *     MAXRTOS_ERR_OVERFLOW if the timeout cannot be represented as an
- *     absolute wake tick.
+ *     absolute wake time.
  */
 maxrtos_status_t maxrtos_kernel_buffer_send(
     maxrtos_buffer_id_t id,
@@ -190,7 +190,7 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
  *     does not block, or the caller cannot block because no other
  *     process in its partition is READY.
  *     MAXRTOS_ERR_OVERFLOW if the timeout cannot be represented as an
- *     absolute wake tick.
+ *     absolute wake time.
  */
 maxrtos_status_t maxrtos_kernel_buffer_receive(
     maxrtos_buffer_id_t id,

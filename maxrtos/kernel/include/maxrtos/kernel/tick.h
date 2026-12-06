@@ -54,27 +54,27 @@ maxrtos_status_t maxrtos_kernel_on_tick(
  * The value is updated by maxrtos_kernel_on_tick(). Kernel services
  * use this value when calculating timed-wait deadlines.
  */
-maxrtos_time_t maxrtos_kernel_tick_now( void );
+maxrtos_time_t maxrtos_kernel_time_now( void );
 
 /**
- * @brief Convert a relative timeout into an absolute wake tick.
+ * @brief Convert a relative timeout into an absolute wake time.
  *
  * @param[in] timeout
  *     Ticks to wait, or MAXRTOS_TIMEOUT_INFINITE for no deadline.
  *
- * @param[out] out_wake_tick
+ * @param[out] out_wake_time
  *     Receives now + timeout, or MAXRTOS_TIME_NONE for an infinite
  *     timeout.
  *
  * @return
  *     MAXRTOS_OK on success.
- *     MAXRTOS_ERR_INVALID_ARG if out_wake_tick is NULL.
- *     MAXRTOS_ERR_OVERFLOW if the wake tick would reach
+ *     MAXRTOS_ERR_INVALID_ARG if out_wake_time is NULL.
+ *     MAXRTOS_ERR_OVERFLOW if the wake time would reach
  *     MAXRTOS_TIME_NONE.
  */
-maxrtos_status_t maxrtos_kernel_tick_after(
+maxrtos_status_t maxrtos_kernel_time_after(
     maxrtos_tick_t timeout,
-    maxrtos_time_t * out_wake_tick );
+    maxrtos_time_t * out_wake_time );
 
 /**
  * @brief Reset the kernel tick to zero.
@@ -97,6 +97,6 @@ void maxrtos_kernel_tick_reset( void );
  * @param[in] now
  *     New tick value. Must not be negative.
  */
-void maxrtos_kernel_tick_set( maxrtos_time_t now );
+void maxrtos_kernel_time_set( maxrtos_time_t now );
 
 #endif /* MAXRTOS_KERNEL_TICK_H */

@@ -52,7 +52,7 @@ static void test_tick_now_initial_value( void )
     maxrtos_process_pool_init();
     maxrtos_kernel_tick_reset();
 
-    assert( maxrtos_kernel_tick_now() == 0U );
+    assert( maxrtos_kernel_time_now() == 0U );
 
     printf( "test_tick_now_initial_value: PASS\n" );
 }
@@ -103,12 +103,12 @@ static void test_on_tick_updates_current_tick( void )
 
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 1U );
+    assert( maxrtos_kernel_time_now() == 1U );
     assert( out == process );
 
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 2U );
+    assert( maxrtos_kernel_time_now() == 2U );
     assert( out == process );
 
     printf( "test_on_tick_updates_current_tick: PASS\n" );
@@ -142,14 +142,14 @@ static void test_on_tick_single_partition_resumes_correctly( void )
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
     assert( out == process_b );
-    assert( maxrtos_kernel_tick_now() == 1U );
+    assert( maxrtos_kernel_time_now() == 1U );
 
     /* A tick does not time slice: the higher-priority process keeps the CPU
      * however many ticks pass, and the lower-priority one waits. */
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
     assert( out == process_b );
-    assert( maxrtos_kernel_tick_now() == 2U );
+    assert( maxrtos_kernel_time_now() == 2U );
 
     printf( "test_on_tick_single_partition_resumes_correctly: PASS\n" );
 }
@@ -191,14 +191,14 @@ static void test_on_tick_switches_partitions_at_frame_boundary( void )
         assert( out == process_0 );
     }
 
-    assert( maxrtos_kernel_tick_now() == 5U );
+    assert( maxrtos_kernel_time_now() == 5U );
 
     /*
      * Tick 5 is the first tick of partition 1's [5, 8) slot.
      */
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 6U );
+    assert( maxrtos_kernel_time_now() == 6U );
     assert( out == process_1 );
 
     /*
@@ -206,12 +206,12 @@ static void test_on_tick_switches_partitions_at_frame_boundary( void )
      */
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 7U );
+    assert( maxrtos_kernel_time_now() == 7U );
     assert( out == process_1 );
 
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 8U );
+    assert( maxrtos_kernel_time_now() == 8U );
     assert( out == process_1 );
 
     /*
@@ -219,7 +219,7 @@ static void test_on_tick_switches_partitions_at_frame_boundary( void )
      */
     assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
 
-    assert( maxrtos_kernel_tick_now() == 9U );
+    assert( maxrtos_kernel_time_now() == 9U );
     assert( out == process_0 );
 
     printf( "test_on_tick_switches_partitions_at_frame_boundary: PASS\n" );
@@ -245,7 +245,7 @@ static void test_on_tick_propagates_queue_empty( void )
         maxrtos_kernel_on_tick( &sched, &table, &out ) ==
         MAXRTOS_ERR_QUEUE_EMPTY );
 
-    assert( maxrtos_kernel_tick_now() == 1U );
+    assert( maxrtos_kernel_time_now() == 1U );
 
     printf( "test_on_tick_propagates_queue_empty: PASS\n" );
 }
@@ -257,22 +257,22 @@ static void test_tick_after_converts_timeouts( void )
     maxrtos_process_pool_init();
     maxrtos_kernel_tick_reset();
 
-    assert( maxrtos_kernel_tick_after( 5U, NULL ) == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_kernel_time_after( 5U, NULL ) == MAXRTOS_ERR_INVALID_ARG );
 
-    assert( maxrtos_kernel_tick_after( 5U, &wake ) == MAXRTOS_OK );
+    assert( maxrtos_kernel_time_after( 5U, &wake ) == MAXRTOS_OK );
     assert( wake == 5U );
 
-    assert( maxrtos_kernel_tick_after( 0U, &wake ) == MAXRTOS_OK );
+    assert( maxrtos_kernel_time_after( 0U, &wake ) == MAXRTOS_OK );
     assert( wake == 0U );
 
     assert(
-        maxrtos_kernel_tick_after( MAXRTOS_TIMEOUT_INFINITE, &wake ) ==
+        maxrtos_kernel_time_after( MAXRTOS_TIMEOUT_INFINITE, &wake ) ==
         MAXRTOS_OK );
     assert( wake == MAXRTOS_TIME_NONE );
 
-    /* A wake tick past 32 bits is valid. */
-    maxrtos_kernel_tick_set( ( maxrtos_time_t ) UINT32_MAX - 2 );
-    assert( maxrtos_kernel_tick_after( 5U, &wake ) == MAXRTOS_OK );
+    /* A wake time past 32 bits is valid. */
+    maxrtos_kernel_time_set( ( maxrtos_time_t ) UINT32_MAX - 2 );
+    assert( maxrtos_kernel_time_after( 5U, &wake ) == MAXRTOS_OK );
     assert( wake == ( maxrtos_time_t ) UINT32_MAX + 3 );
 
     printf( "test_tick_after_converts_timeouts: PASS\n" );
@@ -285,10 +285,10 @@ static void test_tick_after_overflow_rejected( void )
     maxrtos_process_pool_init();
 
     /* now + timeout must stay below the "no timeout" sentinel. */
-    maxrtos_kernel_tick_set( MAXRTOS_TIME_NONE - 10 );
+    maxrtos_kernel_time_set( MAXRTOS_TIME_NONE - 10 );
 
-    assert( maxrtos_kernel_tick_after( 10U, &wake ) == MAXRTOS_ERR_OVERFLOW );
-    assert( maxrtos_kernel_tick_after( 9U, &wake ) == MAXRTOS_OK );
+    assert( maxrtos_kernel_time_after( 10U, &wake ) == MAXRTOS_ERR_OVERFLOW );
+    assert( maxrtos_kernel_time_after( 9U, &wake ) == MAXRTOS_OK );
     assert( wake == MAXRTOS_TIME_NONE - 1 );
 
     printf( "test_tick_after_overflow_rejected: PASS\n" );
@@ -307,7 +307,7 @@ static void test_frame_order_is_unbroken_past_32_bits( void )
     uint32_t i;
 
     maxrtos_process_pool_init();
-    maxrtos_kernel_tick_set( start );
+    maxrtos_kernel_time_set( start );
     assert( maxrtos_partition_table_init( &table ) == MAXRTOS_OK );
     assert( maxrtos_frame_init( &sched, slots, 2U ) == MAXRTOS_OK );
 
@@ -323,7 +323,7 @@ static void test_frame_order_is_unbroken_past_32_bits( void )
         assert( out == ( ( ( i % 7U ) < 4U ) ? process_0 : process_1 ) );
     }
 
-    assert( maxrtos_kernel_tick_now() == start + 35 );
+    assert( maxrtos_kernel_time_now() == start + 35 );
 
     printf( "test_frame_order_is_unbroken_past_32_bits: PASS\n" );
 }

@@ -275,10 +275,10 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
         }
         else
         {
-            maxrtos_time_t wake_tick;
+            maxrtos_time_t wake_time;
 
-            wake_tick = MAXRTOS_TIME_NONE;
-            status = maxrtos_kernel_tick_after( timeout, &wake_tick );
+            wake_time = MAXRTOS_TIME_NONE;
+            status = maxrtos_kernel_time_after( timeout, &wake_time );
 
             if( status == MAXRTOS_OK )
             {
@@ -302,7 +302,7 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
                     table,
                     current_id,
                     &mutex->waiters,
-                    wake_tick,
+                    wake_time,
                     &op,
                     out_next_id );
 

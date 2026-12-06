@@ -46,8 +46,8 @@
  * @param[in] waitlist
  *     Wait list on which the process shall block.
  *
- * @param[in] wake_tick
- *     Absolute timeout tick, or MAXRTOS_TIME_NONE for no timeout.
+ * @param[in] wake_time
+ *     Absolute timeout time, or MAXRTOS_TIME_NONE for no timeout.
  *
  * @param[in] op
  *     IPC operation to record in the process control block.
@@ -65,7 +65,7 @@ maxrtos_status_t maxrtos_ipc_block_current(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_waitlist_t * waitlist,
-    maxrtos_time_t wake_tick,
+    maxrtos_time_t wake_time,
     maxrtos_ipc_operation_t const * op,
     maxrtos_process_id_t * out_next_id );
 
@@ -156,7 +156,7 @@ maxrtos_status_t maxrtos_ipc_resolve(
 /**
  * @brief Time out every blocked process whose wait has expired.
  *
- * For each BLOCKED process with wake_tick <= now: removes it from its
+ * For each BLOCKED process with wake_time <= now: removes it from its
  * wait list and resumes it with MAXRTOS_ERR_TIMEOUT.
  *
  * @param[in,out] table

@@ -64,7 +64,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
         maxrtos_kernel_mutex_refresh_priorities( table );
 
         pcb->waitlist = NULL;
-        pcb->wake_tick = MAXRTOS_TIME_NONE;
+        pcb->wake_time = MAXRTOS_TIME_NONE;
         pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
         pcb->ipc_result_pending = false;
 
@@ -84,7 +84,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     if( ( status == MAXRTOS_OK ) && ( pcb != NULL ) )
     {
         /* A restarted process begins a new release. */
-        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_tick_now() );
+        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
     }
 
     return status;

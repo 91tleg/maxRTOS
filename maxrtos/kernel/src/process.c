@@ -52,7 +52,7 @@ void maxrtos_process_pool_init( void )
         s_process_pool[ i ].stack_size = 0U;
         s_process_pool[ i ].priority = 0U;
         s_process_pool[ i ].base_priority = 0U;
-        s_process_pool[ i ].wake_tick = MAXRTOS_TIME_NONE;
+        s_process_pool[ i ].wake_time = MAXRTOS_TIME_NONE;
         s_process_pool[ i ].waitlist = NULL;
         s_process_pool[ i ].ipc_result_pending = false;
         s_process_pool[ i ].period = 0U;
@@ -108,7 +108,7 @@ maxrtos_status_t maxrtos_process_create(
                 pcb->stack_pointer = &stack_base[ stack_size ];
                 pcb->priority = priority;
                 pcb->base_priority = priority;
-                pcb->wake_tick = MAXRTOS_TIME_NONE;
+                pcb->wake_time = MAXRTOS_TIME_NONE;
                 pcb->waitlist = NULL;
                 pcb->ipc_result_pending = false;
                 pcb->period = 0U;

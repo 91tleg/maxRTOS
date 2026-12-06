@@ -200,10 +200,10 @@ void maxrtos_kernel_timing_reset( void );
  * @brief Record that a timed event (timeout, release or deadline) may fall
  * due at the given tick.
  *
- * Shall be called wherever a process's wake_tick or deadline_time is set to
+ * Shall be called wherever a process's wake_time or deadline_time is set to
  * a finite value. MAXRTOS_TIME_NONE is ignored.
  */
-void maxrtos_kernel_timing_note_due( maxrtos_time_t tick );
+void maxrtos_kernel_timing_note_due( maxrtos_time_t time );
 
 /** @brief True when a timed event may be due at or before @p now. */
 bool maxrtos_kernel_timing_is_due( maxrtos_time_t now );
