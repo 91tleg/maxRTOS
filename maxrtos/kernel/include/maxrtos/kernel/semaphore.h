@@ -69,7 +69,7 @@ maxrtos_status_t maxrtos_semaphore_create(
  *     Semaphore to wait on.
  *
  * @param[in] timeout
- *     Ticks to wait if the count is zero. 0 fails immediately;
+ *     Nanoseconds to wait if the count is zero. 0 fails immediately;
  *     MAXRTOS_TIMEOUT_INFINITE waits without limit.
  *
  * @param[in,out] table
@@ -92,12 +92,12 @@ maxrtos_status_t maxrtos_semaphore_create(
  *     MAXRTOS_ERR_INVALID_ID if the semaphore or process is invalid, or
  *     the semaphore belongs to another partition.
  *     MAXRTOS_ERR_POOL_FULL if the wait list is full.
- *     MAXRTOS_ERR_OVERFLOW if timeout would overflow the tick counter.
+ *     MAXRTOS_ERR_OVERFLOW if timeout would overflow the kernel time.
  *     MAXRTOS_ERR_INVALID_ARG if table or out_next_id is NULL.
  */
 maxrtos_status_t maxrtos_kernel_semaphore_wait(
     maxrtos_semaphore_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );

@@ -163,7 +163,8 @@ See `examples/example_module.json`. Key sections:
 - **Periodic processes and deadlines.** A process with `period_ticks` is released
   every period; `time_capacity_ticks` is its deadline, measured from the start
   of each release, in wall-clock ticks (not a CPU budget). The generated header
-  has `PROCESS_PERIOD_TICKS_<name>` and `PROCESS_TIME_CAPACITY_TICKS_<name>`;
+  has them in nanoseconds, as the kernel takes them: `PROCESS_PERIOD_NS_<name>`
+  and `PROCESS_TIME_CAPACITY_NS_<name>`;
   pass them to `maxrtos_process_set_timing()` (`maxrtos/kernel/timing.h`) after
   creating the process, and call `maxrtos_periodic_wait()`
   (`maxrtos/timing.h`) at the end of every release. A process that has not

@@ -30,6 +30,9 @@
 #define EMU_PASS    ( 1 )
 #define EMU_FAIL    ( -1 )
 
+/* A duration of n kernel ticks. */
+#define EMU_TICKS( n ) ( ( maxrtos_time_t ) ( n ) * TICK_PERIOD_NS )
+
 /* Give up (fail) if the test has not finished after this many ticks. */
 #define EMU_TICK_LIMIT ( 1000UL )
 

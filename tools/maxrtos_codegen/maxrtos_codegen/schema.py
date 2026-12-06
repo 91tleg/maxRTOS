@@ -448,6 +448,18 @@ _LEGACY_PORT_KEYS = {
 }
 
 
+def _check_process_times(partitions: list, tick_period_ns: int) -> None:
+    """Periods and capacities are emitted in nanoseconds, as int64."""
+    for part in partitions:
+        for proc in part.processes:
+            longest = max(proc.period_ticks, proc.time_capacity_ticks)
+            if longest * tick_period_ns >= 2**63 - 1:
+                raise ConfigError(
+                    f"process {proc.name!r}: a period or time capacity of "
+                    f"{longest} ticks does not fit 64-bit nanoseconds"
+                )
+
+
 def load_config(raw: dict) -> RtosConfig:
     try:
         module_name = raw["module"]["name"]
@@ -647,6 +659,7 @@ def load_config(raw: dict) -> RtosConfig:
             )
 
     tick_period_ns = _parse_tick_period(raw.get("schedule", {}))
+    _check_process_times(partitions, tick_period_ns)
 
     schedule_raw = raw.get("schedule", {}).get("major_frame", [])
     if not schedule_raw:

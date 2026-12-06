@@ -13,6 +13,7 @@
 #include "maxrtos/arch/cortex_m7/systick.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/kernel/process.h"
+#include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 
 #define PORT_STORAGE_BYTES ( 1024U )
@@ -233,6 +234,8 @@ void sil_build( sil_system_spec_t const * spec )
         sys->slots[ i ] = spec->slot[ i ];
     }
 
+    maxrtos_kernel_tick_period_set( SIL_TICK_NS );
+
     SIL_REQUIRE_EQ(
         maxrtos_frame_init( &sys->frame, sys->slots, spec->slot_count ),
         MAXRTOS_OK );
@@ -266,8 +269,8 @@ void sil_build( sil_system_spec_t const * spec )
                 SIL_REQUIRE_EQ(
                     maxrtos_process_set_timing(
                         sys->process_id[ p ][ i ],
-                        proc->period,
-                        proc->time_capacity ),
+                        SIL_TICKS( proc->period ),
+                        SIL_TICKS( proc->time_capacity ) ),
                     MAXRTOS_OK );
             }
         }

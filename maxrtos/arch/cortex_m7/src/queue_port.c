@@ -13,18 +13,23 @@ maxrtos_status_t maxrtos_queue_port_send(
     maxrtos_queue_port_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;
     register uint32_t r1 __asm( "r1" ) = ( uint32_t ) message;
     register uint32_t r2 __asm( "r2" ) = ( uint32_t ) message_size;
     register uint32_t r3 __asm( "r3" ) = ( uint32_t ) timeout;
+    register uint32_t r12 __asm( "r12" ) =
+        ( uint32_t ) ( ( uint64_t ) timeout >> 32U );
 
-    __asm volatile(
-        "svc %4"
-        : "+r"( r0 )
-        : "r"( r1 ), "r"( r2 ), "r"( r3 ), "i"( MAXRTOS_SVC_QUEUE_SEND )
-        : "memory" );
+    __asm volatile( "svc %5"
+                    : "+r"( r0 )
+                    : "r"( r1 ),
+                      "r"( r2 ),
+                      "r"( r3 ),
+                      "r"( r12 ),
+                      "i"( MAXRTOS_SVC_QUEUE_SEND )
+                    : "memory" );
 
     return ( maxrtos_status_t ) r0;
 }
@@ -33,18 +38,23 @@ maxrtos_status_t maxrtos_queue_port_receive(
     maxrtos_queue_port_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;
     register uint32_t r1 __asm( "r1" ) = ( uint32_t ) out_message;
     register uint32_t r2 __asm( "r2" ) = ( uint32_t ) buffer_size;
     register uint32_t r3 __asm( "r3" ) = ( uint32_t ) timeout;
+    register uint32_t r12 __asm( "r12" ) =
+        ( uint32_t ) ( ( uint64_t ) timeout >> 32U );
 
-    __asm volatile(
-        "svc %4"
-        : "+r"( r0 )
-        : "r"( r1 ), "r"( r2 ), "r"( r3 ), "i"( MAXRTOS_SVC_QUEUE_RECEIVE )
-        : "memory" );
+    __asm volatile( "svc %5"
+                    : "+r"( r0 )
+                    : "r"( r1 ),
+                      "r"( r2 ),
+                      "r"( r3 ),
+                      "r"( r12 ),
+                      "i"( MAXRTOS_SVC_QUEUE_RECEIVE )
+                    : "memory" );
 
     return ( maxrtos_status_t ) r0;
 }

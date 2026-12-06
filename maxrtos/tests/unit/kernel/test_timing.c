@@ -108,6 +108,39 @@ static void test_set_timing_validates_and_arms( void )
     printf( "test_set_timing_validates_and_arms: PASS\n" );
 }
 
+static void test_set_timing_checks_the_range( void )
+{
+    maxrtos_process_id_t id;
+    maxrtos_process_control_block_t * pcb;
+
+    reset();
+    maxrtos_kernel_tick_period_set( 1000U );
+    id = add( 0U, 0U );
+    pcb = maxrtos_process_get( id );
+
+    assert(
+        maxrtos_process_set_timing( id, -1000, 0 ) == MAXRTOS_ERR_INVALID_ARG );
+    assert(
+        maxrtos_process_set_timing( id, 0, -1 ) == MAXRTOS_ERR_INVALID_ARG );
+
+    /* Releases happen on ticks; a deadline need not. */
+    assert(
+        maxrtos_process_set_timing( id, 1500, 0 ) == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_process_set_timing( id, 3000, 1500 ) == MAXRTOS_OK );
+    assert( pcb->deadline_time == 1500 );
+
+    /* A deadline past the range of the clock is never reached. */
+    advance( 1U );
+    assert(
+        maxrtos_process_set_timing( id, 0, MAXRTOS_TIME_NONE - 1 ) ==
+        MAXRTOS_OK );
+    assert( pcb->deadline_time == MAXRTOS_TIME_NONE );
+
+    maxrtos_kernel_tick_period_set( 1U );
+
+    printf( "test_set_timing_checks_the_range: PASS\n" );
+}
+
 static void test_scheduler_start_rearms_from_tick_zero( void )
 {
     maxrtos_process_id_t id;
@@ -816,7 +849,10 @@ static void test_timed_wait_ends_on_time_past_32_bits( void )
 
 int main( void )
 {
+    maxrtos_kernel_tick_period_set( 1U );
+
     test_set_timing_validates_and_arms();
+    test_set_timing_checks_the_range();
     test_scheduler_start_rearms_from_tick_zero();
     test_deadline_miss_is_detected_exactly_at_the_deadline();
     test_a_starved_process_still_misses_its_deadline();

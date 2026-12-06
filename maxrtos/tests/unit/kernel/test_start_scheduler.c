@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <stdio.h>
 
+#include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/frame.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
@@ -200,8 +201,30 @@ static void test_start_selects_partition_at_tick_zero( void )
     printf( "test_start_selects_partition_at_tick_zero: PASS\n" );
 }
 
+static void test_start_requires_the_tick_period( void )
+{
+    maxrtos_frame_schedule_t frame_schedule;
+    maxrtos_partition_table_t partition_table;
+    maxrtos_frame_slot_t slot = { 0U, 10U };
+    maxrtos_process_control_block_t * first_pcb = NULL;
+
+    assert( maxrtos_frame_init( &frame_schedule, &slot, 1U ) == MAXRTOS_OK );
+    assert( maxrtos_partition_table_init( &partition_table ) == MAXRTOS_OK );
+
+    assert(
+        maxrtos_kernel_start_scheduler(
+            &frame_schedule, &partition_table, &first_pcb ) ==
+        MAXRTOS_ERR_INVALID_STATE );
+
+    printf( "test_start_requires_the_tick_period: PASS\n" );
+}
+
 int main( void )
 {
+    /* Before the period is set. */
+    test_start_requires_the_tick_period();
+    maxrtos_kernel_tick_period_set( 1U );
+
     test_start_rejects_bad_args();
     test_start_dispatches_first_process();
     test_start_propagates_dispatch_error();

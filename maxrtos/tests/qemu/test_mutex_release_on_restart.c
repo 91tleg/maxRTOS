@@ -50,7 +50,7 @@ static void control_aux( void * arg )
 
     /* After a restart the mutex must be free again, so this succeeds every
      * time (a stale ownership would fail with INVALID_STATE or time out). */
-    if( maxrtos_mutex_lock( MUTEX_ID, 50U ) != MAXRTOS_OK )
+    if( maxrtos_mutex_lock( MUTEX_ID, EMU_TICKS( 50U ) ) != MAXRTOS_OK )
     {
         EMU_RES[ C_BAD_STATUS ]++;
     }

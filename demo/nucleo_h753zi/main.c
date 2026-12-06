@@ -108,7 +108,7 @@ static void led_ld2_toggle( void )
 
 /* Ticks each process waits between toggles: 0.5 s. A waiting process gives
  * the CPU to the partition's other process, or the CPU idles. */
-#define BLINK_TICKS ( 500000000UL / TICK_PERIOD_NS )
+#define BLINK_DELAY MAXRTOS_MS( 500 )
 
 /* The sender never waits: if the queue is full the message is dropped. The
  * receiver blocks until a message arrives. Blocking needs another READY
@@ -136,7 +136,7 @@ static void process_control_entry( void * arg )
             IPC_SEND_TIMEOUT );
         counter++;
 
-        ( void ) maxrtos_timed_wait( BLINK_TICKS );
+        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 
@@ -158,7 +158,7 @@ static void process_application_entry( void * arg )
         {
         }
 
-        ( void ) maxrtos_timed_wait( BLINK_TICKS );
+        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 
@@ -178,7 +178,7 @@ static void process_control_aux_entry( void * arg )
     {
         led_ld2_toggle();
 
-        ( void ) maxrtos_timed_wait( BLINK_TICKS );
+        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 
@@ -190,7 +190,7 @@ static void process_application_aux_entry( void * arg )
     {
         led_ld2_toggle();
 
-        ( void ) maxrtos_timed_wait( BLINK_TICKS );
+        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 

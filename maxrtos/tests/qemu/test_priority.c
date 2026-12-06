@@ -79,7 +79,7 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        ( void ) maxrtos_timed_wait( 3U );
+        ( void ) maxrtos_timed_wait( EMU_TICKS( 3U ) );
         EMU_RES[ C_WAKES ]++;
     }
 }

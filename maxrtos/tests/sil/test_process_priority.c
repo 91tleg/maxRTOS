@@ -182,7 +182,7 @@ static void sleeper_high( void * arg )
 
     for( ;; )
     {
-        ( void ) maxrtos_timed_wait( 3U );
+        ( void ) maxrtos_timed_wait( SIL_TICKS( 3U ) );
         s_count[ 0 ]++;
     }
 }

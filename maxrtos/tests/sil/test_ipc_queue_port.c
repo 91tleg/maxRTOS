@@ -231,7 +231,7 @@ static void timed_receiver( void * arg )
     ( void ) arg;
     s_wait_started = sim_tick();
     s_status = maxrtos_queue_port_receive(
-        QA, &value, sizeof( value ), TIMEOUT_TICKS );
+        QA, &value, sizeof( value ), SIL_TICKS( TIMEOUT_TICKS ) );
     s_wait_ended = sim_tick();
     s_done = 1U;
 

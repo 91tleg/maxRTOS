@@ -328,8 +328,50 @@ static void test_frame_order_is_unbroken_past_32_bits( void )
     printf( "test_frame_order_is_unbroken_past_32_bits: PASS\n" );
 }
 
+static void test_time_counts_the_tick_period( void )
+{
+    maxrtos_partition_table_t table;
+    maxrtos_frame_schedule_t sched;
+    maxrtos_frame_slot_t slots[ 1 ] = { { 0U, 10U } };
+    maxrtos_process_id_t process;
+    maxrtos_process_id_t out;
+    maxrtos_time_t wake;
+    uint32_t i;
+
+    maxrtos_process_pool_init();
+    maxrtos_kernel_tick_reset();
+    maxrtos_kernel_tick_period_set( 1000U );
+    assert( maxrtos_partition_table_init( &table ) == MAXRTOS_OK );
+    assert( maxrtos_frame_init( &sched, slots, 1U ) == MAXRTOS_OK );
+
+    s_next_stack = 0U;
+    process = make_ready_process( 0U, 5U );
+    assert( maxrtos_partition_add_process( &table, process ) == MAXRTOS_OK );
+
+    for( i = 0U; i < 3U; i++ )
+    {
+        assert( maxrtos_kernel_on_tick( &sched, &table, &out ) == MAXRTOS_OK );
+    }
+
+    assert( maxrtos_kernel_time_now() == 3000 );
+
+    assert( maxrtos_kernel_time_after( 1500, &wake ) == MAXRTOS_OK );
+    assert( wake == 4500 );
+
+    /* The only negative timeout is the infinite one. */
+    assert(
+        maxrtos_kernel_time_after( MAXRTOS_TIMEOUT_INFINITE - 1, &wake ) ==
+        MAXRTOS_ERR_INVALID_ARG );
+
+    maxrtos_kernel_tick_period_set( 1U );
+
+    printf( "test_time_counts_the_tick_period: PASS\n" );
+}
+
 int main( void )
 {
+    maxrtos_kernel_tick_period_set( 1U );
+
     test_tick_now_initial_value();
     test_on_tick_rejects_bad_frame_schedule();
     test_on_tick_updates_current_tick();
@@ -339,6 +381,7 @@ int main( void )
     test_tick_after_converts_timeouts();
     test_tick_after_overflow_rejected();
     test_frame_order_is_unbroken_past_32_bits();
+    test_time_counts_the_tick_period();
 
     printf( "all tick tests passed\n" );
 

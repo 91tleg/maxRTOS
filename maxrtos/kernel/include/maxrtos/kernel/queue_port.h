@@ -110,7 +110,7 @@ maxrtos_status_t maxrtos_queue_port_create(
  *     Message size in bytes.
  *
  * @param[in] timeout
- *     Maximum number of ticks to wait.
+ *     Maximum number of nanoseconds to wait.
  *     Zero means do not block.
  *     MAXRTOS_TIMEOUT_INFINITE means wait indefinitely.
  *
@@ -148,7 +148,7 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
     maxrtos_queue_port_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );
@@ -171,7 +171,7 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
  *     Size of the output buffer in bytes.
  *
  * @param[in] timeout
- *     Maximum number of ticks to wait.
+ *     Maximum number of nanoseconds to wait.
  *     Zero means do not block.
  *     MAXRTOS_TIMEOUT_INFINITE means wait indefinitely.
  *
@@ -200,7 +200,7 @@ maxrtos_status_t maxrtos_kernel_queue_port_receive(
     maxrtos_queue_port_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id );

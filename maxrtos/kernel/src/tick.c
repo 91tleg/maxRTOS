@@ -2,12 +2,8 @@
  * @file tick.c
  * @brief Implementation of the kernel tick-to-dispatch interface.
  *
- * The kernel owns the authoritative system tick. Each call to
- * maxrtos_kernel_on_tick() advances the kernel tick by one.
- *
- * Kernel services such as timed waits can query the current tick
- * through maxrtos_kernel_time_now() without requiring the tick
- * value.
+ * The kernel owns the authoritative system time. Each call to
+ * maxrtos_kernel_on_tick() advances it by one tick period.
  */
 
 #include <stdint.h>
@@ -21,6 +17,8 @@
 /* A 64-bit read is not atomic. The kernel reads this only where a tick
  * update cannot be half done; application interrupt handlers must not. */
 static maxrtos_time_t s_now = 0;
+
+static uint32_t s_tick_period_ns = 0U;
 
 /* Position in the major frame. Avoids a 64-bit modulo on every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
@@ -36,7 +34,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     status = maxrtos_frame_partition_at_tick(
         sched, s_frame_tick, &active_partition_id );
 
-    s_now++;
+    s_now += ( maxrtos_time_t ) s_tick_period_ns;
     s_frame_tick++;
 
     if( ( sched != NULL ) &&
@@ -51,8 +49,8 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     {
         /* Resume processes whose timed IPC wait has expired before choosing
          * what to run, so a timed-out process can run in its own slot. A
-         * wait of N ticks, started when the tick counter read T, expires
-         * when the counter reaches T + N. */
+         * wait started at time T expires on the first tick at which the time
+         * reaches T + timeout. */
         ( void ) maxrtos_ipc_expire_timeouts( table, s_now );
 
         /* Periodic releases first, so a process released at this tick is
@@ -74,14 +72,14 @@ maxrtos_status_t maxrtos_kernel_on_tick(
 }
 
 maxrtos_status_t maxrtos_kernel_time_after(
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_time_t * out_wake_time )
 {
     maxrtos_status_t status;
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( out_wake_time != NULL )
+    if( ( out_wake_time != NULL ) && ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         status = MAXRTOS_OK;
 
@@ -89,17 +87,27 @@ maxrtos_status_t maxrtos_kernel_time_after(
         {
             *out_wake_time = MAXRTOS_TIME_NONE;
         }
-        else if( ( maxrtos_time_t ) timeout >= ( MAXRTOS_TIME_NONE - s_now ) )
+        else if( timeout >= ( MAXRTOS_TIME_NONE - s_now ) )
         {
             status = MAXRTOS_ERR_OVERFLOW;
         }
         else
         {
-            *out_wake_time = s_now + ( maxrtos_time_t ) timeout;
+            *out_wake_time = s_now + timeout;
         }
     }
 
     return status;
+}
+
+void maxrtos_kernel_tick_period_set( uint32_t period_ns )
+{
+    s_tick_period_ns = period_ns;
+}
+
+uint32_t maxrtos_kernel_tick_period( void )
+{
+    return s_tick_period_ns;
 }
 
 maxrtos_time_t maxrtos_kernel_time_now( void )

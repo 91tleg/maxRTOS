@@ -238,7 +238,7 @@ static maxrtos_status_t maxrtos_mutex_hand_off(
 
 maxrtos_status_t maxrtos_kernel_mutex_lock(
     maxrtos_mutex_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -247,7 +247,8 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( table != NULL ) && ( out_next_id != NULL ) )
+    if( ( table != NULL ) && ( out_next_id != NULL ) &&
+        ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         maxrtos_mutex_t * mutex;
         maxrtos_process_control_block_t const * pcb;
@@ -269,7 +270,7 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
             mutex->owner = current_id;
             status = MAXRTOS_OK;
         }
-        else if( timeout == 0U )
+        else if( timeout == 0 )
         {
             status = MAXRTOS_ERR_TIMEOUT;
         }

@@ -154,7 +154,7 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
     maxrtos_buffer_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -164,7 +164,8 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( message != NULL ) && ( table != NULL ) && ( out_next_id != NULL ) )
+    if( ( message != NULL ) && ( table != NULL ) && ( out_next_id != NULL ) &&
+        ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         buffer = maxrtos_buffer_for_process( id, current_id );
 
@@ -219,7 +220,7 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
                     &buffer->fifo, message, message_size );
             }
 
-            if( ( status == MAXRTOS_ERR_QUEUE_FULL ) && ( timeout != 0U ) )
+            if( ( status == MAXRTOS_ERR_QUEUE_FULL ) && ( timeout != 0 ) )
             {
                 maxrtos_time_t wake_time;
 
@@ -270,7 +271,7 @@ maxrtos_status_t maxrtos_kernel_buffer_receive(
     maxrtos_buffer_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -281,7 +282,7 @@ maxrtos_status_t maxrtos_kernel_buffer_receive(
     status = MAXRTOS_ERR_INVALID_ARG;
 
     if( ( out_message != NULL ) && ( table != NULL ) &&
-        ( out_next_id != NULL ) )
+        ( out_next_id != NULL ) && ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         buffer = maxrtos_buffer_for_process( id, current_id );
 
@@ -322,8 +323,7 @@ maxrtos_status_t maxrtos_kernel_buffer_receive(
                         table, sender_id, sender_result );
                 }
             }
-            else if(
-                ( status == MAXRTOS_ERR_QUEUE_EMPTY ) && ( timeout != 0U ) )
+            else if( ( status == MAXRTOS_ERR_QUEUE_EMPTY ) && ( timeout != 0 ) )
             {
                 maxrtos_time_t wake_time;
 

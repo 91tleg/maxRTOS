@@ -61,18 +61,18 @@ extern "C" {
 extern uint8_t maxrtos_stack_control_main[ 1024 ];
 #define PROCESS_STACK_SIZE_control_main ( 1024U )
 #define PROCESS_PRIORITY_control_main ( 5U )
-#define PROCESS_PERIOD_TICKS_control_main ( 0U )
-#define PROCESS_TIME_CAPACITY_TICKS_control_main ( 0U )
+#define PROCESS_PERIOD_NS_control_main ( 0LL )
+#define PROCESS_TIME_CAPACITY_NS_control_main ( 0LL )
 extern uint8_t maxrtos_stack_control_log[ 1024 ];
 #define PROCESS_STACK_SIZE_control_log ( 1024U )
 #define PROCESS_PRIORITY_control_log ( 7U )
-#define PROCESS_PERIOD_TICKS_control_log ( 40U )
-#define PROCESS_TIME_CAPACITY_TICKS_control_log ( 20U )
+#define PROCESS_PERIOD_NS_control_log ( 40000000LL )
+#define PROCESS_TIME_CAPACITY_NS_control_log ( 20000000LL )
 extern uint8_t maxrtos_stack_application_main[ 1024 ];
 #define PROCESS_STACK_SIZE_application_main ( 1024U )
 #define PROCESS_PRIORITY_application_main ( 5U )
-#define PROCESS_PERIOD_TICKS_application_main ( 0U )
-#define PROCESS_TIME_CAPACITY_TICKS_application_main ( 0U )
+#define PROCESS_PERIOD_NS_application_main ( 0LL )
+#define PROCESS_TIME_CAPACITY_NS_application_main ( 0LL )
 /**
  * IPC queuing ports.
  *

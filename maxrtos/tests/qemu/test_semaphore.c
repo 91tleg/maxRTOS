@@ -110,7 +110,7 @@ static void control_aux( void * arg )
         check_status();
 
         /* A bounded wait: expiring must be harmless. */
-        status = maxrtos_semaphore_wait( SEM_ID, 50U );
+        status = maxrtos_semaphore_wait( SEM_ID, EMU_TICKS( 50U ) );
 
         if( status == MAXRTOS_OK )
         {

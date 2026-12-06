@@ -36,7 +36,9 @@
  * @param id           Queue port ID.
  * @param message      Message to send.
  * @param message_size Size of the message in bytes.
- * @param timeout      Maximum time to wait.
+ * @param timeout      Nanoseconds to wait: 0 returns immediately,
+ *                      MAXRTOS_TIMEOUT_INFINITE waits without limit. Other
+ *                      negative values are invalid.
  *
  * @return MAXRTOS_OK on success.
  * @return An appropriate error status otherwise.
@@ -45,7 +47,7 @@ maxrtos_status_t maxrtos_queue_port_send(
     maxrtos_queue_port_id_t id,
     void const * message,
     size_t message_size,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Receive a message from a queue port.
@@ -55,7 +57,9 @@ maxrtos_status_t maxrtos_queue_port_send(
  * @param id           Queue port ID.
  * @param out_message  Destination buffer.
  * @param buffer_size  Size of the destination buffer in bytes.
- * @param timeout      Maximum time to wait.
+ * @param timeout      Nanoseconds to wait: 0 returns immediately,
+ *                      MAXRTOS_TIMEOUT_INFINITE waits without limit. Other
+ *                      negative values are invalid.
  *
  * @return MAXRTOS_OK on success.
  * @return An appropriate error status otherwise.
@@ -64,7 +68,7 @@ maxrtos_status_t maxrtos_queue_port_receive(
     maxrtos_queue_port_id_t id,
     void * out_message,
     size_t buffer_size,
-    maxrtos_tick_t timeout );
+    maxrtos_time_t timeout );
 
 /**
  * @brief Return the number of messages currently queued.

@@ -10,14 +10,16 @@
 
 maxrtos_status_t maxrtos_semaphore_wait(
     maxrtos_semaphore_id_t id,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;
     register uint32_t r1 __asm( "r1" ) = ( uint32_t ) timeout;
+    register uint32_t r2 __asm( "r2" ) =
+        ( uint32_t ) ( ( uint64_t ) timeout >> 32U );
 
-    __asm volatile( "svc %2"
+    __asm volatile( "svc %3"
                     : "+r"( r0 )
-                    : "r"( r1 ), "i"( MAXRTOS_SVC_SEMAPHORE_WAIT )
+                    : "r"( r1 ), "r"( r2 ), "i"( MAXRTOS_SVC_SEMAPHORE_WAIT )
                     : "memory" );
 
     return ( maxrtos_status_t ) r0;

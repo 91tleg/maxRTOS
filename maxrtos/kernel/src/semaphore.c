@@ -119,7 +119,7 @@ maxrtos_status_t maxrtos_semaphore_create(
 
 maxrtos_status_t maxrtos_kernel_semaphore_wait(
     maxrtos_semaphore_id_t id,
-    maxrtos_tick_t timeout,
+    maxrtos_time_t timeout,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id,
     maxrtos_process_id_t * out_next_id )
@@ -129,7 +129,8 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( table != NULL ) && ( out_next_id != NULL ) )
+    if( ( table != NULL ) && ( out_next_id != NULL ) &&
+        ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
         semaphore = maxrtos_semaphore_for_process( id, current_id );
 
@@ -142,7 +143,7 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
             semaphore->count--;
             status = MAXRTOS_OK;
         }
-        else if( timeout == 0U )
+        else if( timeout == 0 )
         {
             status = MAXRTOS_ERR_TIMEOUT;
         }

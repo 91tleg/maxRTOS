@@ -33,7 +33,7 @@ enum
 
 static void section(
     uint32_t counter,
-    maxrtos_tick_t timeout )
+    maxrtos_time_t timeout )
 {
     maxrtos_status_t status;
 

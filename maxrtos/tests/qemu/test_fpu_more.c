@@ -80,7 +80,7 @@ static void worker(
                 maxrtos_yield();
                 break;
             case 1U:
-                status = maxrtos_timed_wait( 1U + ( n % 3U ) );
+                status = maxrtos_timed_wait( EMU_TICKS( 1U + ( n % 3U ) ) );
                 break;
             default:
                 fp_spin_ticks( 1U + ( n % 2U ) );
@@ -158,7 +158,7 @@ static void application_aux( void * arg )
 {
     ( void ) arg;
 
-    ( void ) maxrtos_timed_wait( 9U );
+    ( void ) maxrtos_timed_wait( EMU_TICKS( 9U ) );
 
     /* The first FPU instruction of this process, long after the others began
      * to fill the registers. */

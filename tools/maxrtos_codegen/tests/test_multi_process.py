@@ -314,14 +314,25 @@ def test_processes_are_aperiodic_without_a_deadline_by_default():
     p = load_config(_base()).partitions[0].processes[0]
     assert (p.period_ticks, p.time_capacity_ticks) == (0, 0)
     h, _, _ = _gen(_base())
-    assert "PROCESS_PERIOD_TICKS_a1 ( 0U )" in h
-    assert "PROCESS_TIME_CAPACITY_TICKS_a1 ( 0U )" in h
+    assert "PROCESS_PERIOD_NS_a1 ( 0LL )" in h
+    assert "PROCESS_TIME_CAPACITY_NS_a1 ( 0LL )" in h
 
 
-def test_period_and_time_capacity_reach_the_header():
+def test_period_and_time_capacity_reach_the_header_in_nanoseconds():
     h, _, _ = _gen(_timed(period=40, capacity=25))
-    assert "PROCESS_PERIOD_TICKS_a1 ( 40U )" in h
-    assert "PROCESS_TIME_CAPACITY_TICKS_a1 ( 25U )" in h
+    assert "PROCESS_PERIOD_NS_a1 ( 40000000LL )" in h
+    assert "PROCESS_TIME_CAPACITY_NS_a1 ( 25000000LL )" in h
+
+
+def test_times_beyond_64_bit_nanoseconds_are_rejected():
+    raw = _timed(period=2**44)
+    with pytest.raises(ConfigError, match="64-bit nanoseconds"):
+        load_config(raw)
+
+
+def test_generated_source_sets_the_tick_period():
+    _, c, _ = _gen(_base())
+    assert "maxrtos_kernel_tick_period_set( TICK_PERIOD_NS );" in c
 
 
 def test_capacity_may_equal_the_period_but_not_exceed_it():

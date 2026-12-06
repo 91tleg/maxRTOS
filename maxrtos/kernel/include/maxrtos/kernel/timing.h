@@ -49,24 +49,25 @@
  * @param[in] id
  *     Process to configure.
  *
- * @param[in] period_ticks
- *     Release interval in ticks. 0 makes the process aperiodic: its
- *     deadline, if any, is measured once from the start.
+ * @param[in] period
+ *     Release interval in nanoseconds, a whole number of ticks. 0 makes the
+ *     process aperiodic: its deadline, if any, is measured once from the
+ *     start.
  *
- * @param[in] time_capacity_ticks
- *     Deadline relative to each release, in ticks. 0 means no deadline. For
- *     a periodic process it shall not exceed period_ticks.
+ * @param[in] time_capacity
+ *     Deadline relative to each release, in nanoseconds. 0 means no
+ *     deadline. For a periodic process it shall not exceed period.
  *
  * @return
  *     MAXRTOS_OK on success.
  *     MAXRTOS_ERR_INVALID_ID if id does not identify a process.
- *     MAXRTOS_ERR_INVALID_ARG if time_capacity_ticks exceeds a non-zero
- *     period_ticks.
+ *     MAXRTOS_ERR_INVALID_ARG if an argument is negative, time_capacity
+ *     exceeds a non-zero period, or period is not a whole number of ticks.
  */
 maxrtos_status_t maxrtos_process_set_timing(
     maxrtos_process_id_t id,
-    maxrtos_tick_t period_ticks,
-    maxrtos_tick_t time_capacity_ticks );
+    maxrtos_time_t period,
+    maxrtos_time_t time_capacity );
 
 /**
  * @brief Begin a new release of a process at tick now.
@@ -114,14 +115,13 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
     maxrtos_process_id_t * out_next_id );
 
 /**
- * @brief Block a process for a number of ticks.
+ * @brief Block a process for a duration.
  *
- * The delay is counted on the kernel tick counter: the process becomes READY
- * again when the counter reaches the value it had at the call plus
- * delay_ticks, the same rule as an IPC timeout. A delay of 0 returns
- * MAXRTOS_OK without blocking; the caller (the architecture layer) then gives
- * way to its equal-priority peers. While the
- * process waits the partition's other processes run, or the CPU idles.
+ * The process becomes READY again on the first tick at which the kernel time
+ * reaches its value at the call plus delay, the same rule as an IPC timeout. A
+ * delay of 0 returns MAXRTOS_OK without blocking; the caller (the architecture
+ * layer) then gives way to its equal-priority peers. While the process waits
+ * the partition's other processes run, or the CPU idles.
  *
  * @param[in,out] table
  *     Partition table.
@@ -129,27 +129,27 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
  * @param[in] id
  *     The calling process. Shall be RUNNING.
  *
- * @param[in] delay_ticks
- *     Ticks to wait. MAXRTOS_TIMEOUT_INFINITE is rejected: a wait that no
- *     tick ends would never resume.
+ * @param[in] delay
+ *     Nanoseconds to wait. Negative values are rejected, including
+ *     MAXRTOS_TIMEOUT_INFINITE: a wait that nothing ends would never resume.
  *
  * @param[out] out_next_id
  *     The process to run in its place if it blocked, or
  *     MAXRTOS_INVALID_PROCESS_ID to idle. Valid only for MAXRTOS_PENDING.
  *
  * @return
- *     MAXRTOS_OK if there was nothing to wait for (delay_ticks is 0).
+ *     MAXRTOS_OK if there was nothing to wait for (delay is 0).
  *     MAXRTOS_PENDING if the process was blocked. Its final result
  *     (MAXRTOS_OK) is delivered when it resumes.
- *     MAXRTOS_ERR_INVALID_ARG on a NULL argument or an infinite delay.
+ *     MAXRTOS_ERR_INVALID_ARG on a NULL argument or a negative delay.
  *     MAXRTOS_ERR_INVALID_ID if id is not a process.
  *     MAXRTOS_ERR_INVALID_STATE if the process is not RUNNING.
- *     MAXRTOS_ERR_OVERFLOW if the wake-up tick does not fit the counter.
+ *     MAXRTOS_ERR_OVERFLOW if the wake-up time does not fit the clock.
  */
 maxrtos_status_t maxrtos_kernel_timed_wait(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t id,
-    maxrtos_tick_t delay_ticks,
+    maxrtos_time_t delay,
     maxrtos_process_id_t * out_next_id );
 
 /**

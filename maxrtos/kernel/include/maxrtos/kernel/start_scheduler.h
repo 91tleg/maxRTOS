@@ -33,6 +33,7 @@
  *     MAXRTOS_OK if the scheduler was successfully started.
  *     MAXRTOS_ERR_INVALID_ARG if any required argument is NULL or if
  *     the first scheduled process cannot be retrieved.
+ *     MAXRTOS_ERR_INVALID_STATE if the tick period is not set.
  */
 maxrtos_status_t maxrtos_kernel_start_scheduler(
     maxrtos_frame_schedule_t const * frame_schedule,

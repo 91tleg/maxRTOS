@@ -80,7 +80,7 @@ static void victim(
 
         if( who == 1U )
         {
-            ( void ) maxrtos_timed_wait( 1U + ( n % 2U ) );
+            ( void ) maxrtos_timed_wait( EMU_TICKS( 1U + ( n % 2U ) ) );
         }
         else
         {
