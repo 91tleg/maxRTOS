@@ -1,14 +1,12 @@
 /**
  * @file fault_recovery.c
- * @brief Implementation of the health-monitor fault recovery service.
- *
- * Applies configured health-monitor recovery actions to process and
- * partition state.
+ * @brief Health-monitor fault recovery.
  */
 
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "maxrtos/config.h"
 #include "maxrtos/kernel/fault_recovery.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/mutex.h"
@@ -17,9 +15,21 @@
 #include "maxrtos/kernel/timing.h"
 #include "maxrtos/kernel/waitlist.h"
 
-/* Make a process runnable again from its entry point, whatever it was doing:
- * running (the usual fault), ready (a deadline miss of a starved process) or
- * blocked (a miss while waiting on IPC or on its release). */
+static void maxrtos_fault_recovery_cancel_wait(
+    maxrtos_process_control_block_t * pcb )
+{
+    if( pcb->waitlist != NULL )
+    {
+        ( void ) maxrtos_waitlist_remove( pcb->waitlist, pcb->id );
+    }
+
+    pcb->waitlist = NULL;
+    pcb->wake_time = MAXRTOS_TIME_NONE;
+    pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
+    pcb->ipc_result_pending = false;
+}
+
+/* The faulting process may be running, ready or blocked (a deadline miss). */
 static maxrtos_status_t maxrtos_fault_recovery_restart(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t id )
@@ -30,8 +40,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     pcb = maxrtos_process_get( id );
     status = MAXRTOS_OK;
 
-    /* A restarted process forgets what it held: release its mutexes so its
-     * partition peers are not locked out forever. */
+    /* Its peers must not stay locked out. */
     maxrtos_kernel_mutex_release_all( table, id );
 
     if( pcb == NULL )
@@ -54,19 +63,10 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     }
     else if( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED )
     {
-        /* Leave whatever it was waiting on. */
-        if( pcb->waitlist != NULL )
-        {
-            ( void ) maxrtos_waitlist_remove( pcb->waitlist, id );
-        }
+        maxrtos_fault_recovery_cancel_wait( pcb );
 
-        /* If it was waiting for a mutex, the holder was raised for it. */
+        /* A mutex holder may have been raised for it. */
         maxrtos_kernel_mutex_refresh_priorities( table );
-
-        pcb->waitlist = NULL;
-        pcb->wake_time = MAXRTOS_TIME_NONE;
-        pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
-        pcb->ipc_result_pending = false;
 
         status = maxrtos_process_set_state( id, MAXRTOS_PROCESS_STATE_READY );
 
@@ -77,17 +77,36 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     }
     else
     {
-        /* READY: already queued, its context is reset by the caller.
-         * SUSPENDED: stays suspended. */
+        /* READY is already queued; SUSPENDED stays suspended. */
     }
 
     if( ( status == MAXRTOS_OK ) && ( pcb != NULL ) )
     {
-        /* A restarted process begins a new release. */
         maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
     }
 
     return status;
+}
+
+static void maxrtos_fault_recovery_halt(
+    maxrtos_partition_table_t * table,
+    maxrtos_partition_id_t partition_id )
+{
+    table->halted[ partition_id ] = true;
+
+    /* A waiter left on a port would still take or deliver a message. */
+    for( maxrtos_process_id_t id = 0U;
+         id < ( maxrtos_process_id_t ) MAXRTOS_MAX_PROCESSES;
+         id++ )
+    {
+        maxrtos_process_control_block_t * pcb = maxrtos_process_get( id );
+
+        if( ( pcb != NULL ) && ( pcb->partition_id == partition_id ) &&
+            ( pcb->waitlist != NULL ) )
+        {
+            maxrtos_fault_recovery_cancel_wait( pcb );
+        }
+    }
 }
 
 maxrtos_status_t maxrtos_fault_recovery_handle(
@@ -130,7 +149,7 @@ maxrtos_status_t maxrtos_fault_recovery_handle(
                         break;
 
                     case MAXRTOS_HM_ACTION_HALT_PARTITION:
-                        table->halted[ pcb->partition_id ] = true;
+                        maxrtos_fault_recovery_halt( table, pcb->partition_id );
                         status = MAXRTOS_OK;
                         break;
 
