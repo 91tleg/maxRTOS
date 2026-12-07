@@ -524,15 +524,15 @@ static void test_timed_wait_blocks_for_the_delay_and_wakes_exactly( void )
     assert( pcb->timed_waiting == true );
     assert( pcb->periodic_waiting == false );
     assert( pcb->waitlist == NULL );
-    assert( pcb->wake_time == 7U ); /* 2 + 5, as for an IPC timeout */
+    assert( pcb->wake_time == 8U ); /* counted from tick 3 */
     assert( s_table.current_id[ 0 ] == other );
 
     /* Still waiting one tick before... */
-    advance( 4U );
-    assert( maxrtos_kernel_time_now() == 6U );
+    advance( 5U );
+    assert( maxrtos_kernel_time_now() == 7U );
     assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    /* ...and runnable again at tick 7, with its result waiting. */
+    /* ...and runnable again at tick 8, with its result waiting. */
     advance( 1U );
     assert(
         ( pcb->state == MAXRTOS_PROCESS_STATE_READY ) ||
@@ -567,7 +567,7 @@ static void test_a_lone_timed_waiter_blocks_and_the_partition_idles( void )
         maxrtos_partition_dispatch( &s_table, 0U, &dispatched ) ==
         MAXRTOS_ERR_QUEUE_EMPTY );
 
-    advance( 4U ); /* tick 5 */
+    advance( 5U ); /* tick 6 */
     assert(
         maxrtos_partition_dispatch( &s_table, 0U, &dispatched ) == MAXRTOS_OK );
     assert( dispatched == p );
@@ -836,9 +836,9 @@ static void test_timed_wait_ends_on_time_past_32_bits( void )
     assert(
         maxrtos_kernel_timed_wait( &s_table, p, 20U, &next ) ==
         MAXRTOS_PENDING );
-    assert( pcb->wake_time == NEAR_32_BIT_LIMIT + 20 );
+    assert( pcb->wake_time == NEAR_32_BIT_LIMIT + 21 );
 
-    advance( 19U );
+    advance( 20U );
     assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
     advance( 1U );
     assert( pcb->state != MAXRTOS_PROCESS_STATE_BLOCKED );

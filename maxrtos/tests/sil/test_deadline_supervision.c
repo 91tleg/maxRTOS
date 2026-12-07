@@ -191,11 +191,10 @@ static void test_an_overrun_is_detected_and_the_process_restarted( void )
     SIL_EXPECT( misses >= 30U );
     SIL_EXPECT( s_attempts >= misses / 2U );
 
-    /* The first release began at tick 0 with a deadline at tick 3. The tick
-     * that reaches the deadline detects the miss, and the next SysTick acts
-     * on it, so the restarted process runs again at tick 3. */
+    /* The deadline at tick 3 is detected by that tick and acted on by the
+     * next. */
     SIL_EXPECT_EQ( s_release_tick[ 0 ], 0U );
-    SIL_EXPECT_EQ( s_release_tick[ 1 ], 3U );
+    SIL_EXPECT_EQ( s_release_tick[ 1 ], 4U );
 
     /* The other partition and the schedule are unaffected. */
     SIL_EXPECT( s_other_progress > 100U );
@@ -395,12 +394,10 @@ static void test_a_slot_with_nothing_ready_does_not_run_the_previous_partition(
 
     SIL_REQUIRE( sim_start( 20U * FRAME ) );
 
-    /* The process is released at ticks 15, 31, 47, ... (kernel ticks 16, 32,
-     * ...): it runs at the end of every other slot and waits through the
-     * whole slot in between. Ticks 21..23, then every 32 ticks, are such a
-     * slot: partition 0's process was running until tick 20, and nothing may
-     * run in partition 1's slot but the idle context. */
-    for( t = 21U; ( t + 2U ) < sim_tick(); t += 4U * FRAME )
+    /* Released at ticks 16, 32, ... in partition 0's slot, the process runs
+     * in the next slot of its partition and waits through the one after:
+     * ticks 13..15, 29..31, ... Nothing may run there but the idle context. */
+    for( t = 13U; ( t + 2U ) < sim_tick(); t += 2U * FRAME )
     {
         SIL_REQUIRE_EQ( sim_partition_at_tick( t ), SIM_IDLE );
         SIL_REQUIRE_EQ( sim_partition_at_tick( t + 1U ), SIM_IDLE );

@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "maxrtos/kernel/tick.h"
+#include "maxrtos/kernel/timing.h"
 #include "maxrtos/kernel/frame.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
@@ -219,6 +220,63 @@ static void test_start_requires_the_tick_period( void )
     printf( "test_start_requires_the_tick_period: PASS\n" );
 }
 
+static void test_start_takes_no_time( void )
+{
+    static uint8_t stacks[ 2 ][ 256U ];
+    maxrtos_frame_schedule_t frame_schedule;
+    maxrtos_partition_table_t partition_table;
+    maxrtos_frame_slot_t slots[ 2 ] = { { 0U, 1U }, { 1U, 9U } };
+    maxrtos_process_control_block_t * first_pcb = NULL;
+    maxrtos_process_id_t id[ 2 ];
+    maxrtos_process_id_t next;
+    uint32_t i;
+
+    maxrtos_process_pool_init();
+    assert( maxrtos_partition_table_init( &partition_table ) == MAXRTOS_OK );
+    assert( maxrtos_frame_init( &frame_schedule, slots, 2U ) == MAXRTOS_OK );
+
+    for( i = 0U; i < 2U; i++ )
+    {
+        assert(
+            maxrtos_process_create(
+                stacks[ i ],
+                sizeof( stacks[ i ] ),
+                i,
+                5U,
+                dummy_entry,
+                NULL,
+                &id[ i ] ) == MAXRTOS_OK );
+        assert(
+            maxrtos_partition_add_process( &partition_table, id[ i ] ) ==
+            MAXRTOS_OK );
+    }
+
+    assert( maxrtos_process_set_timing( id[ 0 ], 0, 5 ) == MAXRTOS_OK );
+    assert(
+        maxrtos_kernel_start_scheduler(
+            &frame_schedule, &partition_table, &first_pcb ) == MAXRTOS_OK );
+    assert( maxrtos_kernel_time_now() == 0 );
+
+    /* The first tick is the second position of the frame. */
+    assert(
+        maxrtos_kernel_on_tick( &frame_schedule, &partition_table, &next ) ==
+        MAXRTOS_OK );
+    assert( next == id[ 1 ] );
+
+    /* A deadline of 5 ticks passes on the fifth. */
+    for( i = 0U; i < 3U; i++ )
+    {
+        ( void ) maxrtos_kernel_on_tick(
+            &frame_schedule, &partition_table, &next );
+    }
+
+    assert( first_pcb->deadline_misses == 0U );
+    ( void ) maxrtos_kernel_on_tick( &frame_schedule, &partition_table, &next );
+    assert( first_pcb->deadline_misses == 1U );
+
+    printf( "test_start_takes_no_time: PASS\n" );
+}
+
 int main( void )
 {
     /* Before the period is set. */
@@ -229,6 +287,7 @@ int main( void )
     test_start_dispatches_first_process();
     test_start_propagates_dispatch_error();
     test_start_selects_partition_at_tick_zero();
+    test_start_takes_no_time();
 
     printf( "all start scheduler tests passed\n" );
 

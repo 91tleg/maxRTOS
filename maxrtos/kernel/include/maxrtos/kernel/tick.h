@@ -1,19 +1,9 @@
 /**
  * @file tick.h
- * @brief Kernel system tick and frame-based scheduling interface.
+ * @brief Kernel time and frame-based dispatch.
  *
- * Provides the kernel-level tick interface used to maintain the
- * authoritative system tick and compose major-frame partition
- * selection with per-partition process dispatch.
- *
- * The kernel owns and advances the system time, by the configured tick
- * period on each tick. The architecture layer signals the kernel when a
- * hardware timer tick occurs; it does not supply or maintain the time.
- *
- * The active partition is determined from the position in the major
- * frame, using the configured frame schedule. The selected partition is then
- * passed to the partition dispatcher to determine the process that
- * shall run.
+ * The architecture layer calls maxrtos_kernel_on_tick() from its tick timer;
+ * the kernel keeps the time.
  */
 
 #ifndef MAXRTOS_KERNEL_TICK_H
@@ -42,6 +32,17 @@
  *     MAXRTOS_ERR_INVALID_ARG if an argument is NULL or invalid.
  */
 maxrtos_status_t maxrtos_kernel_on_tick(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_table_t * table,
+    maxrtos_process_id_t * out_next_id );
+
+/**
+ * @brief Dispatch the first slot of the major frame without advancing the
+ *        time. For scheduler start.
+ *
+ * Parameters and return values are those of maxrtos_kernel_on_tick().
+ */
+maxrtos_status_t maxrtos_kernel_dispatch_first(
     maxrtos_frame_schedule_t const * sched,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t * out_next_id );
@@ -77,8 +78,8 @@ maxrtos_time_t maxrtos_kernel_time_now( void );
  *     Nanoseconds to wait, or MAXRTOS_TIMEOUT_INFINITE for no deadline.
  *
  * @param[out] out_wake_time
- *     Receives now + timeout, or MAXRTOS_TIME_NONE for an infinite
- *     timeout.
+ *     Receives now + one tick + timeout (now for a timeout of 0), or
+ *     MAXRTOS_TIME_NONE for an infinite timeout.
  *
  * @return
  *     MAXRTOS_OK on success.

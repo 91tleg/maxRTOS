@@ -23,18 +23,14 @@ static uint32_t s_tick_period_ns = 0U;
 /* Position in the major frame. Avoids a 64-bit modulo on every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
 
-maxrtos_status_t maxrtos_kernel_on_tick(
+/* Return the partition at the current frame position, then advance it. */
+static maxrtos_status_t take_frame_position(
     maxrtos_frame_schedule_t const * sched,
-    maxrtos_partition_table_t * table,
-    maxrtos_process_id_t * out_next_id )
+    maxrtos_partition_id_t * out_partition_id )
 {
-    maxrtos_status_t status;
-    maxrtos_partition_id_t active_partition_id;
+    maxrtos_status_t const status = maxrtos_frame_partition_at_tick(
+        sched, s_frame_tick, out_partition_id );
 
-    status = maxrtos_frame_partition_at_tick(
-        sched, s_frame_tick, &active_partition_id );
-
-    s_now += ( maxrtos_time_t ) s_tick_period_ns;
     s_frame_tick++;
 
     if( ( sched != NULL ) &&
@@ -43,14 +39,44 @@ maxrtos_status_t maxrtos_kernel_on_tick(
         s_frame_tick = 0U;
     }
 
+    return status;
+}
+
+maxrtos_status_t maxrtos_kernel_dispatch_first(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_table_t * table,
+    maxrtos_process_id_t * out_next_id )
+{
+    maxrtos_status_t status;
+    maxrtos_partition_id_t partition_id;
+
+    status = take_frame_position( sched, &partition_id );
+
+    if( status == MAXRTOS_OK )
+    {
+        status = maxrtos_partition_dispatch( table, partition_id, out_next_id );
+    }
+
+    return status;
+}
+
+maxrtos_status_t maxrtos_kernel_on_tick(
+    maxrtos_frame_schedule_t const * sched,
+    maxrtos_partition_table_t * table,
+    maxrtos_process_id_t * out_next_id )
+{
+    maxrtos_status_t status;
+    maxrtos_partition_id_t active_partition_id;
+
+    status = take_frame_position( sched, &active_partition_id );
+    s_now += ( maxrtos_time_t ) s_tick_period_ns;
+
     /* The scans below walk the whole process pool, so they run only when a
      * timeout, release or deadline can actually be due. */
     if( maxrtos_kernel_timing_is_due( s_now ) )
     {
         /* Resume processes whose timed IPC wait has expired before choosing
-         * what to run, so a timed-out process can run in its own slot. A
-         * wait started at time T expires on the first tick at which the time
-         * reaches T + timeout. */
+         * what to run, so a timed-out process can run in its own slot. */
         ( void ) maxrtos_ipc_expire_timeouts( table, s_now );
 
         /* Periodic releases first, so a process released at this tick is
@@ -76,8 +102,12 @@ maxrtos_status_t maxrtos_kernel_time_after(
     maxrtos_time_t * out_wake_time )
 {
     maxrtos_status_t status;
+    maxrtos_time_t from_next_tick;
 
     status = MAXRTOS_ERR_INVALID_ARG;
+
+    /* Counting from the next tick keeps a wait from ending early. */
+    from_next_tick = ( timeout > 0 ) ? ( maxrtos_time_t ) s_tick_period_ns : 0;
 
     if( ( out_wake_time != NULL ) && ( timeout >= MAXRTOS_TIMEOUT_INFINITE ) )
     {
@@ -87,13 +117,13 @@ maxrtos_status_t maxrtos_kernel_time_after(
         {
             *out_wake_time = MAXRTOS_TIME_NONE;
         }
-        else if( timeout >= ( MAXRTOS_TIME_NONE - s_now ) )
+        else if( timeout >= ( MAXRTOS_TIME_NONE - s_now - from_next_tick ) )
         {
             status = MAXRTOS_ERR_OVERFLOW;
         }
         else
         {
-            *out_wake_time = s_now + timeout;
+            *out_wake_time = s_now + from_next_tick + timeout;
         }
     }
 

@@ -259,8 +259,9 @@ static void test_tick_after_converts_timeouts( void )
 
     assert( maxrtos_kernel_time_after( 5U, NULL ) == MAXRTOS_ERR_INVALID_ARG );
 
+    /* Counted from the next tick. */
     assert( maxrtos_kernel_time_after( 5U, &wake ) == MAXRTOS_OK );
-    assert( wake == 5U );
+    assert( wake == 6U );
 
     assert( maxrtos_kernel_time_after( 0U, &wake ) == MAXRTOS_OK );
     assert( wake == 0U );
@@ -273,7 +274,7 @@ static void test_tick_after_converts_timeouts( void )
     /* A wake time past 32 bits is valid. */
     maxrtos_kernel_time_set( ( maxrtos_time_t ) UINT32_MAX - 2 );
     assert( maxrtos_kernel_time_after( 5U, &wake ) == MAXRTOS_OK );
-    assert( wake == ( maxrtos_time_t ) UINT32_MAX + 3 );
+    assert( wake == ( maxrtos_time_t ) UINT32_MAX + 4 );
 
     printf( "test_tick_after_converts_timeouts: PASS\n" );
 }
@@ -284,11 +285,11 @@ static void test_tick_after_overflow_rejected( void )
 
     maxrtos_process_pool_init();
 
-    /* now + timeout must stay below the "no timeout" sentinel. */
+    /* The wake time must stay below the "no timeout" sentinel. */
     maxrtos_kernel_time_set( MAXRTOS_TIME_NONE - 10 );
 
-    assert( maxrtos_kernel_time_after( 10U, &wake ) == MAXRTOS_ERR_OVERFLOW );
-    assert( maxrtos_kernel_time_after( 9U, &wake ) == MAXRTOS_OK );
+    assert( maxrtos_kernel_time_after( 9U, &wake ) == MAXRTOS_ERR_OVERFLOW );
+    assert( maxrtos_kernel_time_after( 8U, &wake ) == MAXRTOS_OK );
     assert( wake == MAXRTOS_TIME_NONE - 1 );
 
     printf( "test_tick_after_overflow_rejected: PASS\n" );
@@ -356,7 +357,7 @@ static void test_time_counts_the_tick_period( void )
     assert( maxrtos_kernel_time_now() == 3000 );
 
     assert( maxrtos_kernel_time_after( 1500, &wake ) == MAXRTOS_OK );
-    assert( wake == 4500 );
+    assert( wake == 5500 );
 
     /* The only negative timeout is the infinite one. */
     assert(
