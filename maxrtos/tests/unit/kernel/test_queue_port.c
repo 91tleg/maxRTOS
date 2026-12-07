@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "maxrtos/kernel/queue_port.h"
+#include "maxrtos/kernel/fault_recovery.h"
 #include "maxrtos/kernel/ipc_block.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
@@ -1080,6 +1081,117 @@ static void test_a_failed_create_leaves_the_pool_unchanged( void )
     printf( "test_a_failed_create_leaves_the_pool_unchanged: PASS\n" );
 }
 
+/* Halt the partition of a process, as a fault of that process would. */
+static void halt_partition_of( maxrtos_process_id_t id )
+{
+    maxrtos_health_monitor_t hm;
+    maxrtos_hm_action_t action;
+
+    assert( maxrtos_hm_init( &hm ) == MAXRTOS_OK );
+    assert(
+        maxrtos_hm_set_policy(
+            &hm,
+            maxrtos_process_get( id )->partition_id,
+            MAXRTOS_FAULT_MEMORY_ACCESS,
+            MAXRTOS_HM_ACTION_HALT_PARTITION ) == MAXRTOS_OK );
+    assert(
+        maxrtos_fault_recovery_handle(
+            &hm, &s_table, id, MAXRTOS_FAULT_MEMORY_ACCESS, &action ) ==
+        MAXRTOS_OK );
+}
+
+static void test_a_halted_receiver_takes_no_message( void )
+{
+    maxrtos_process_id_t sender;
+    maxrtos_process_id_t receiver;
+    maxrtos_process_id_t peer;
+    maxrtos_process_id_t next_id;
+    uint32_t rx = 0U;
+    uint32_t tx = 7U;
+
+    reset_world();
+    sender = add_process( 0U, 0U );
+    receiver = add_process( 1U, 1U );
+    peer = add_process( 2U, 1U );
+    assert( start_partition( 0U ) == sender );
+    assert( start_partition( 1U ) == receiver );
+
+    assert(
+        maxrtos_kernel_queue_port_receive(
+            s_port,
+            &rx,
+            sizeof( rx ),
+            MAXRTOS_TIMEOUT_INFINITE,
+            &s_table,
+            receiver,
+            &next_id ) == MAXRTOS_PENDING );
+
+    halt_partition_of( peer );
+    assert( waiting_receivers( sender ) == 0U );
+
+    assert(
+        maxrtos_kernel_queue_port_send(
+            s_port, &tx, sizeof( tx ), 0U, &s_table, sender, &next_id ) ==
+        MAXRTOS_OK );
+    assert( maxrtos_kernel_queue_port_count( s_port, sender ) == 1U );
+    assert( rx == 0U );
+
+    printf( "test_a_halted_receiver_takes_no_message: PASS\n" );
+}
+
+static void test_a_halted_sender_delivers_no_message( void )
+{
+    maxrtos_process_id_t receiver;
+    maxrtos_process_id_t sender;
+    maxrtos_process_id_t peer;
+    maxrtos_process_id_t next_id;
+    uint32_t message = 1U;
+    uint32_t out = 0U;
+    uint32_t i;
+
+    reset_world();
+    receiver = add_process( 0U, 0U );
+    sender = add_process( 1U, 1U );
+    peer = add_process( 2U, 1U );
+    assert( start_partition( 0U ) == receiver );
+    assert( start_partition( 1U ) == sender );
+
+    /* Capacity is 2: the third send blocks. */
+    for( i = 0U; i < 2U; i++ )
+    {
+        assert(
+            maxrtos_kernel_queue_port_send(
+                s_port, &message, 4U, 0U, &s_table, sender, &next_id ) ==
+            MAXRTOS_OK );
+    }
+
+    assert(
+        maxrtos_kernel_queue_port_send(
+            s_port,
+            &message,
+            4U,
+            MAXRTOS_TIMEOUT_INFINITE,
+            &s_table,
+            sender,
+            &next_id ) == MAXRTOS_PENDING );
+
+    halt_partition_of( peer );
+    assert( waiting_senders( receiver ) == 0U );
+
+    /* What it had sent stays; the blocked send is dropped. */
+    for( i = 0U; i < 2U; i++ )
+    {
+        assert(
+            maxrtos_kernel_queue_port_receive(
+                s_port, &out, 4U, 0U, &s_table, receiver, &next_id ) ==
+            MAXRTOS_OK );
+    }
+
+    assert( maxrtos_kernel_queue_port_count( s_port, receiver ) == 0U );
+
+    printf( "test_a_halted_sender_delivers_no_message: PASS\n" );
+}
+
 int main( void )
 {
     test_create_rejects_bad_args();
@@ -1103,6 +1215,8 @@ int main( void )
     test_only_senders_send_and_only_receivers_receive();
     test_a_refused_call_neither_blocks_nor_wakes();
     test_unknown_ids_and_processes_are_refused();
+    test_a_halted_receiver_takes_no_message();
+    test_a_halted_sender_delivers_no_message();
 
     printf( "all queue port tests passed\n" );
 
