@@ -3,30 +3,10 @@
  * @brief Periodic release and deadline supervision (ARINC 653 PERIOD and
  *        TIME_CAPACITY).
  *
- * A process with a period is released every `period` nanoseconds. Its time
- * capacity is a deadline: measured from the start of the current release,
- * it is the wall-clock time by which the process must complete the release
- * by calling maxrtos_periodic_wait(). It is not a CPU budget: a process
- * starved by others misses its deadline without having used any of it.
- *
- * Lifecycle of a release
- *   release      at release_time the deadline is armed for
- *                release_time + time_capacity
- *   completion   maxrtos_periodic_wait() disarms the deadline and blocks the
- *                process until the next release (release_time + period)
- *   miss         if the tick reaches the deadline first, the miss is
- *                recorded, the deadline is disarmed, and the architecture
- *                layer raises MAXRTOS_FAULT_DEADLINE_EXCEEDED into the
- *                health monitor of the process's partition, which applies
- *                its configured action (restart the process, halt the
- *                partition)
- *
- * A restarted process starts a new release at the restart tick.
- *
- * The tick drives everything: maxrtos_kernel_on_tick() releases due
- * processes and detects misses. Detection is recorded by the kernel and
- * consumed by the architecture layer, which enacts the recovery (the kernel
- * does not call into the architecture layer).
+ * The time capacity is a wall-clock deadline from each release, not a CPU
+ * budget, met by calling maxrtos_periodic_wait(). The kernel records a miss and
+ * the architecture layer raises MAXRTOS_FAULT_DEADLINE_EXCEEDED to the health
+ * monitor.
  */
 
 #ifndef MAXRTOS_KERNEL_TIMING_H
@@ -41,40 +21,17 @@
 #include "maxrtos/kernel/process.h"
 
 /**
- * @brief Configure a process's period and time capacity.
+ * @brief Set a process's period and time capacity, in nanoseconds.
  *
- * Starts a release at the current tick and arms the deadline. When the
- * scheduler starts, all timing is re-armed from tick zero.
- *
- * @param[in] id
- *     Process to configure.
- *
- * @param[in] period
- *     Release interval in nanoseconds, a whole number of ticks. 0 makes the
- *     process aperiodic: its deadline, if any, is measured once from the
- *     start.
- *
- * @param[in] time_capacity
- *     Deadline relative to each release, in nanoseconds. 0 means no
- *     deadline. For a periodic process it shall not exceed period.
- *
- * @return
- *     MAXRTOS_OK on success.
- *     MAXRTOS_ERR_INVALID_ID if id does not identify a process.
- *     MAXRTOS_ERR_INVALID_ARG if an argument is negative, time_capacity
- *     exceeds a non-zero period, or period is not a whole number of ticks.
+ * period is a whole number of ticks, or 0 for aperiodic. time_capacity is 0 for
+ * no deadline and may not exceed a non-zero period.
  */
 maxrtos_status_t maxrtos_process_set_timing(
     maxrtos_process_id_t id,
     maxrtos_time_t period,
     maxrtos_time_t time_capacity );
 
-/**
- * @brief Begin a new release of a process at tick now.
- *
- * Used when a process (re)starts. Clears any periodic wait and arms the
- * deadline for now + time_capacity.
- */
+/** @brief Start a new release at now, for a process that (re)starts. */
 void maxrtos_process_rearm_timing(
     maxrtos_process_control_block_t * pcb,
     maxrtos_time_t now );
@@ -82,32 +39,8 @@ void maxrtos_process_rearm_timing(
 /**
  * @brief Complete the running process's release and wait for the next.
  *
- * Disarms the deadline. If the next release point has not been reached,
- * blocks the process until it. If it has already passed (an overrun), the
- * next release begins immediately.
- *
- * If no other process of the partition is READY the process still blocks
- * and the CPU idles until the release or the end of the slot; out_next_id
- * is then MAXRTOS_INVALID_PROCESS_ID.
- *
- * @param[in,out] table
- *     Partition table.
- *
- * @param[in] id
- *     The calling process. Shall be RUNNING and periodic.
- *
- * @param[out] out_next_id
- *     The process to run in its place if it blocked, or
- *     MAXRTOS_INVALID_PROCESS_ID to idle. Valid only for MAXRTOS_PENDING.
- *
- * @return
- *     MAXRTOS_OK if the next release began immediately.
- *     MAXRTOS_PENDING if the process was blocked until its next release. Its
- *     final result (MAXRTOS_OK) is delivered when it resumes.
- *     MAXRTOS_ERR_INVALID_ARG on a NULL argument.
- *     MAXRTOS_ERR_INVALID_ID if id is not a process.
- *     MAXRTOS_ERR_INVALID_STATE if the process is not RUNNING or is not
- *     periodic.
+ * Returns MAXRTOS_OK without blocking on an overrun, otherwise MAXRTOS_PENDING.
+ * *out_next_id is then MAXRTOS_INVALID_PROCESS_ID if the CPU should idle.
  */
 maxrtos_status_t maxrtos_kernel_periodic_wait(
     maxrtos_partition_table_t * table,
@@ -115,34 +48,11 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
     maxrtos_process_id_t * out_next_id );
 
 /**
- * @brief Block a process for a duration.
+ * @brief Block the running process for delay nanoseconds.
  *
- * Wakes as an IPC timeout would (maxrtos_kernel_time_after()). A delay of 0
- * returns MAXRTOS_OK without blocking, and the architecture layer then yields
- * to equal-priority peers.
- *
- * @param[in,out] table
- *     Partition table.
- *
- * @param[in] id
- *     The calling process. Shall be RUNNING.
- *
- * @param[in] delay
- *     Nanoseconds to wait. Negative values are rejected, including
- *     MAXRTOS_TIMEOUT_INFINITE: a wait that nothing ends would never resume.
- *
- * @param[out] out_next_id
- *     The process to run in its place if it blocked, or
- *     MAXRTOS_INVALID_PROCESS_ID to idle. Valid only for MAXRTOS_PENDING.
- *
- * @return
- *     MAXRTOS_OK if there was nothing to wait for (delay is 0).
- *     MAXRTOS_PENDING if the process was blocked. Its final result
- *     (MAXRTOS_OK) is delivered when it resumes.
- *     MAXRTOS_ERR_INVALID_ARG on a NULL argument or a negative delay.
- *     MAXRTOS_ERR_INVALID_ID if id is not a process.
- *     MAXRTOS_ERR_INVALID_STATE if the process is not RUNNING.
- *     MAXRTOS_ERR_OVERFLOW if the wake-up time does not fit the clock.
+ * A delay of 0 returns MAXRTOS_OK without blocking. Negative delays, including
+ * infinite, are rejected: nothing would end the wait. MAXRTOS_PENDING and
+ * *out_next_id are as for maxrtos_kernel_periodic_wait().
  */
 maxrtos_status_t maxrtos_kernel_timed_wait(
     maxrtos_partition_table_t * table,
@@ -150,63 +60,36 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
     maxrtos_time_t delay,
     maxrtos_process_id_t * out_next_id );
 
-/**
- * @brief Release every process whose next release point has been reached,
- *        and every process whose timed wait has expired.
- *
- * @return Number of processes released.
- */
+/** @brief Release due periodic and timed waits. Returns how many. */
 size_t maxrtos_kernel_release_periodic(
     maxrtos_partition_table_t * table,
     maxrtos_time_t now );
 
 /**
- * @brief Detect deadline misses at tick now.
- *
- * Every armed deadline with deadline_time <= now, belonging to a
- * non-suspended process of a non-halted partition, is recorded as a miss
- * and disarmed. Retrieve them with maxrtos_kernel_take_deadline_miss().
- *
- * @return Number of misses recorded.
+ * @brief Record and disarm missed deadlines, skipping suspended processes
+ *        and halted partitions. Returns how many.
  */
 size_t maxrtos_kernel_check_deadlines(
     maxrtos_partition_table_t const * table,
     maxrtos_time_t now );
 
-/**
- * @brief Take one recorded deadline miss, lowest process ID first.
- *
- * @param[out] out_id
- *     Receives the process that missed.
- *
- * @return true if a miss was taken, false if none are pending.
- */
+/** @brief Take one miss, lowest process ID first. False if none. */
 bool maxrtos_kernel_take_deadline_miss( maxrtos_process_id_t * out_id );
 
-/**
- * @brief Re-arm the timing of every process from tick zero.
- *
- * Called when the scheduler starts, since the major frame and all releases
- * begin at tick zero.
- */
+/** @brief Re-arm every process from time zero, at scheduler start. */
 void maxrtos_kernel_rearm_all_timing( void );
 
 /** @brief Forget recorded misses. Called when the process pool is reset. */
 void maxrtos_kernel_timing_reset( void );
 
 /**
- * @brief Record that a timed event (timeout, release or deadline) may fall
- * due at the given tick.
- *
- * Shall be called wherever a process's wake_time or deadline_time is set to
- * a finite value. MAXRTOS_TIME_NONE is ignored.
+ * @brief Call whenever a wake_time or deadline_time is set, or the tick
+ *        handler may skip it.
  */
 void maxrtos_kernel_timing_note_due( maxrtos_time_t time );
 
-/** @brief True when a timed event may be due at or before @p now. */
 bool maxrtos_kernel_timing_is_due( maxrtos_time_t now );
 
-/** @brief Recompute the next due tick from the process pool. */
 void maxrtos_kernel_timing_refresh_due( void );
 
 #endif /* MAXRTOS_KERNEL_TIMING_H */

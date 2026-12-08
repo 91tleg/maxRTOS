@@ -2,10 +2,8 @@
  * @file svc.c
  * @brief C-side SVC dispatch.
  *
- * Runs privileged on behalf of whatever process executed an
- * svc instruction. This is the only entry point through which
- * an unprivileged partition may reach kernel functionality
- * that touches privileged-only state.
+ * Runs privileged, so every address a caller passes is checked first: the
+ * kernel must not touch memory the caller could not access itself.
  */
 
 #include <stdint.h>
@@ -29,15 +27,13 @@
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 
-/* Keep the IPC handlers out of line. With link-time optimization the
- * compiler otherwise folds them all into maxrtos_arch_svc_dispatch(), which
- * then saves nine registers and reserves a frame on entry, and every system
- * call, including the short yield, pays for that. */
-#define MAXRTOS_SVC_OUT_OF_LINE __attribute__( ( noinline ) )
+/* With link-time optimization the handlers are otherwise folded into
+ * maxrtos_arch_svc_dispatch(), and every call, including the short yield, pays
+ * for the larger register save and stack frame. */
+#define MAXRTOS_SVC_NOINLINE __attribute__( ( noinline ) )
 
 static void maxrtos_arch_svc_invalid( void );
 
-/* A 64-bit time argument arrives as two registers. */
 static maxrtos_time_t maxrtos_arch_svc_time_arg(
     uint32_t low,
     uint32_t high )
@@ -49,55 +45,55 @@ static maxrtos_time_t maxrtos_arch_svc_time_arg(
 
 static void maxrtos_arch_svc_yield( uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_queue_send(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_send(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_queue_receive(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_receive(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_queue_count(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_count(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_periodic_wait(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_periodic_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_mutex_lock(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_mutex_lock(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_mutex_unlock(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_mutex_unlock(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_semaphore_wait(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_semaphore_signal(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_signal(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_semaphore_status(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_status(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_buffer_send(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_send(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_buffer_receive(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_receive(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_buffer_status(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_status(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_timed_wait(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_timed_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_time_get(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_time_get(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_sampling_write(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_write(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_sampling_read(
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_read(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_OUT_OF_LINE static void maxrtos_arch_svc_preempt_check( void );
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_preempt_check( void );
 
 void maxrtos_arch_svc_dispatch(
     uint32_t * stacked_args,
@@ -220,11 +216,9 @@ void maxrtos_arch_svc_dispatch(
         }
     }
 
-    /* A call can make a higher-priority process of the caller's partition
-     * READY: an IPC wake-up, a mutex release, a priority change. The caller
-     * is preempted at once. A yield only gives way, and reading the time or
-     * using a sampling port (which never blocks or wakes anyone) changes
-     * nothing, so they skip the check. */
+    /* A call that makes a higher-priority process of this partition READY
+     * preempts the caller at once. Yield does its own switch; time and
+     * sampling calls make nothing READY. */
     if( ( svc_number != ( uint8_t ) MAXRTOS_SVC_YIELD ) &&
         ( svc_number != ( uint8_t ) MAXRTOS_SVC_TIME_GET ) &&
         ( svc_number != ( uint8_t ) MAXRTOS_SVC_SAMPLING_WRITE ) &&
@@ -234,8 +228,6 @@ void maxrtos_arch_svc_dispatch(
     }
 }
 
-/* There is no valid recovery action for a syscall gate that
- * cannot identify what was requested. */
 static void maxrtos_arch_svc_invalid( void )
 {
     maxrtos_arch_fatal();
@@ -277,13 +269,9 @@ static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
     }
 }
 
-/* Finish an IPC service call that may have blocked the caller.
- *
- * The kernel has already made next_id the RUNNING process and recorded
- * it as its partition's current process, so only the hardware switch
- * remains. The blocked caller's own r0 is left untouched: the kernel
- * delivers the final result when it is resumed (see
- * maxrtos_arch_apply_resume_result()). */
+/* On MAXRTOS_PENDING the kernel has already made next_id RUNNING, so only the
+ * hardware switch remains. The caller's r0 is left alone: its result is
+ * delivered on resume by maxrtos_arch_apply_resume_result(). */
 static void maxrtos_arch_svc_finish_ipc(
     uint32_t * stacked_args,
     maxrtos_status_t status,
@@ -297,8 +285,6 @@ static void maxrtos_arch_svc_finish_ipc(
 
         if( next_pcb == NULL )
         {
-            /* The caller is already BLOCKED and there is nothing valid to
-             * switch to. */
             maxrtos_arch_svc_invalid();
         }
         else
@@ -342,9 +328,6 @@ static void maxrtos_arch_svc_queue_send( uint32_t * stacked_args )
             current_pcb->partition_id, message_address, message_size ) ==
         false )
     {
-        /* The caller is unprivileged; the kernel must not touch memory it
-         * could not access itself. The port is named by ID and checked by
-         * the kernel against the caller's partition. */
         status = MAXRTOS_ERR_INVALID_ARG;
     }
     else
@@ -413,9 +396,9 @@ static void maxrtos_arch_svc_queue_count( uint32_t * stacked_args )
 
     current_pcb = maxrtos_arch_get_current_pcb();
 
-    /* A port the caller may not use reports no messages. */
     if( current_pcb != NULL )
     {
+        /* A port the caller may not use reports no messages. */
         stacked_args[ 0 ] = ( uint32_t ) maxrtos_kernel_queue_port_count(
             ( maxrtos_queue_port_id_t ) stacked_args[ 0 ], current_pcb->id );
     }
@@ -425,11 +408,8 @@ static void maxrtos_arch_svc_queue_count( uint32_t * stacked_args )
     }
 }
 
-/* Finish a call that may have blocked the caller until a tick: the caller is
- * BLOCKED if status is MAXRTOS_PENDING, and its final result is delivered when
- * it resumes. No other process may be READY, in which case the CPU idles until
- * the wake-up or the end of the slot. Any other status is the caller's result.
- */
+/* Unlike an IPC wait, a timed or periodic wait blocks even when no other
+ * process is READY: the CPU idles until the wake-up or the end of the slot. */
 static void maxrtos_arch_svc_finish_wait(
     uint32_t * stacked_args,
     maxrtos_status_t status,
@@ -528,9 +508,8 @@ static void maxrtos_arch_svc_preempt_check( void )
     caller = maxrtos_arch_get_current_pcb();
     table = maxrtos_arch_get_partition_table();
 
-    /* Only a caller that is still RUNNING can be preempted by what the call
-     * made READY. One that blocked was replaced by the best READY process,
-     * so nothing in its partition outranks the process now running. */
+    /* A caller that blocked has already been replaced by the best READY
+     * process. */
     if( ( caller != NULL ) && ( table != NULL ) &&
         ( caller->state == MAXRTOS_PROCESS_STATE_RUNNING ) &&
         ( caller->partition_id < MAXRTOS_MAX_PARTITIONS ) &&
@@ -556,11 +535,6 @@ static void maxrtos_arch_svc_preempt_check( void )
     }
 }
 
-/* A sampling port call never blocks, wakes nobody and makes nothing READY,
- * so there is no scheduling decision to take after it. The port is named by
- * ID and checked by the kernel against the caller's partition. The message
- * or buffer is memory the kernel touches with privilege, so it must be memory
- * the caller could access itself. */
 static void maxrtos_arch_svc_sampling_write( uint32_t * stacked_args )
 {
     maxrtos_process_control_block_t const * current_pcb;
@@ -632,7 +606,6 @@ static void maxrtos_arch_svc_time_get( uint32_t * stacked_args )
 {
     uint64_t const now = ( uint64_t ) maxrtos_kernel_time_now();
 
-    /* Returned in r0 (low) and r1 (high). */
     stacked_args[ 0 ] = ( uint32_t ) now;
     stacked_args[ 1 ] = ( uint32_t ) ( now >> 32U );
 }
@@ -654,8 +627,6 @@ static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
     }
     else
     {
-        /* The mutex is named by handle and checked by the kernel against
-         * the caller's partition, so no address needs validating. */
         status = maxrtos_kernel_mutex_lock(
             ( maxrtos_mutex_id_t ) stacked_args[ 0 ],
             maxrtos_arch_svc_time_arg( stacked_args[ 1 ], stacked_args[ 2 ] ),
@@ -682,8 +653,8 @@ static void maxrtos_arch_svc_mutex_unlock( uint32_t * stacked_args )
     }
     else
     {
-        /* Ownership passes to a waiter, if any, which becomes READY. The
-         * caller keeps the CPU until the next tick or yield. */
+        /* A woken waiter of higher priority preempts the caller before this
+         * call returns to it. */
         status = maxrtos_kernel_mutex_unlock(
             ( maxrtos_mutex_id_t ) stacked_args[ 0 ],
             partition_table,
@@ -710,8 +681,6 @@ static void maxrtos_arch_svc_semaphore_wait( uint32_t * stacked_args )
     }
     else
     {
-        /* Named by handle and checked by the kernel against the caller's
-         * partition, so no address needs validating. */
         status = maxrtos_kernel_semaphore_wait(
             ( maxrtos_semaphore_id_t ) stacked_args[ 0 ],
             maxrtos_arch_svc_time_arg( stacked_args[ 1 ], stacked_args[ 2 ] ),
@@ -776,9 +745,6 @@ static void maxrtos_arch_svc_buffer_send( uint32_t * stacked_args )
             current_pcb->partition_id, message_address, message_size ) ==
         false )
     {
-        /* The caller is unprivileged; the kernel must not touch memory it
-         * could not access itself. The buffer is named by handle and
-         * checked by the kernel against the caller's partition. */
         status = MAXRTOS_ERR_INVALID_ARG;
     }
     else
@@ -861,8 +827,6 @@ static void maxrtos_arch_svc_buffer_status( uint32_t * stacked_args )
               out_address,
               sizeof( maxrtos_buffer_status_t ) ) == false ) )
     {
-        /* The kernel writes the result, so the address must be memory the
-         * caller could write itself. */
         status = MAXRTOS_ERR_INVALID_ARG;
     }
     else
@@ -897,8 +861,6 @@ static void maxrtos_arch_svc_semaphore_status( uint32_t * stacked_args )
               out_address,
               sizeof( maxrtos_semaphore_status_t ) ) == false ) )
     {
-        /* The kernel writes the result, so the address must be memory the
-         * caller could write itself. */
         status = MAXRTOS_ERR_INVALID_ARG;
     }
     else
