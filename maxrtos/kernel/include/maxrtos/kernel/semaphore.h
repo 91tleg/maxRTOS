@@ -2,15 +2,8 @@
  * @file semaphore.h
  * @brief Kernel interface for intra-partition counting semaphores.
  *
- * A counting semaphore with a current and a maximum value.
- * A maximum of 1 gives a binary semaphore.
- * There is no owner, so any process of the partition may signal.
- *
- * Semaphores live in a kernel-owned pool and are named by handle, bound
- * to one partition when created (see kernel/mutex.h for why). Another
- * partition that names one gets MAXRTOS_ERR_INVALID_ID.
- *
- * This module contains no architecture-specific code.
+ * A maximum of 1 gives a binary semaphore. There is no owner, so any process of
+ * the partition may signal.
  */
 
 #ifndef MAXRTOS_KERNEL_SEMAPHORE_H
@@ -25,36 +18,14 @@
 #include "maxrtos/kernel/process.h"
 
 /**
- * @brief Free every semaphore in the pool.
- *
- * Called at startup and by tests. Do not call it while processes are
- * blocked on a semaphore.
+ * @brief Free every semaphore. Call only while no process is blocked on one.
  */
 void maxrtos_semaphore_pool_init( void );
 
 /**
- * @brief Create a semaphore owned by a partition.
+ * @brief Create a semaphore for a partition, before the scheduler starts.
  *
- * Privileged and application-owned, like process creation: call it from
- * initialization code before the scheduler starts.
- *
- * @param[in] partition_id
- *     Partition whose processes may use the semaphore.
- *
- * @param[in] initial_value
- *     Starting count. Must not exceed max_value.
- *
- * @param[in] max_value
- *     Largest count. Must be at least 1.
- *
- * @param[out] out_id
- *     Receives the semaphore handle.
- *
- * @return
- *     MAXRTOS_OK on success.
- *     MAXRTOS_ERR_INVALID_ARG if out_id is NULL, partition_id is out of
- *     range, max_value is 0 or initial_value exceeds max_value.
- *     MAXRTOS_ERR_POOL_FULL if MAXRTOS_MAX_SEMAPHORES are in use.
+ * max_value is at least 1, and initial_value does not exceed it.
  */
 maxrtos_status_t maxrtos_semaphore_create(
     maxrtos_partition_id_t partition_id,
@@ -63,37 +34,11 @@ maxrtos_status_t maxrtos_semaphore_create(
     maxrtos_semaphore_id_t * out_id );
 
 /**
- * @brief Take one unit on behalf of the calling process.
+ * @brief Take one unit for the running process current_id.
  *
- * @param[in] id
- *     Semaphore to wait on.
+ * timeout is in nanoseconds: 0 does not wait.
  *
- * @param[in] timeout
- *     Nanoseconds to wait if the count is zero. 0 fails immediately;
- *     MAXRTOS_TIMEOUT_INFINITE waits without limit.
- *
- * @param[in,out] table
- *     Partition table.
- *
- * @param[in] current_id
- *     The calling process. Must be RUNNING.
- *
- * @param[out] out_next_id
- *     Set only when MAXRTOS_PENDING is returned: the process now
- *     selected to run in place of the caller.
- *
- * @return
- *     MAXRTOS_OK if a unit was taken.
- *     MAXRTOS_PENDING if the caller is BLOCKED. Its final status
- *     (MAXRTOS_OK once it is given a unit, MAXRTOS_ERR_TIMEOUT if the
- *     wait expires) is delivered when it resumes.
- *     MAXRTOS_ERR_TIMEOUT if the count is zero and the caller cannot
- *     wait (timeout 0, or no other process in its partition is READY).
- *     MAXRTOS_ERR_INVALID_ID if the semaphore or process is invalid, or
- *     the semaphore belongs to another partition.
- *     MAXRTOS_ERR_POOL_FULL if the wait list is full.
- *     MAXRTOS_ERR_OVERFLOW if timeout would overflow the kernel time.
- *     MAXRTOS_ERR_INVALID_ARG if table or out_next_id is NULL.
+ * @return As maxrtos_kernel_mutex_lock().
  */
 maxrtos_status_t maxrtos_kernel_semaphore_wait(
     maxrtos_semaphore_id_t id,
@@ -103,50 +48,24 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
     maxrtos_process_id_t * out_next_id );
 
 /**
- * @brief Give one unit.
+ * @brief Give one unit, to the best waiter if any.
  *
- * The caller keeps running; a woken waiter becomes READY.
+ * Does not reschedule: the architecture layer does, after the system call.
  *
- * @return
- *     MAXRTOS_OK on success.
- *     MAXRTOS_ERR_OVERFLOW if the count is already at its maximum.
- *     MAXRTOS_ERR_INVALID_ID if the semaphore or process is invalid, or
- *     the semaphore belongs to another partition.
- *     MAXRTOS_ERR_INVALID_ARG if table is NULL.
- *     Otherwise a status from making the waiter READY, in which case
- *     the unit is kept in the count.
+ * @return MAXRTOS_ERR_OVERFLOW if the count is already at its maximum.
  */
 maxrtos_status_t maxrtos_kernel_semaphore_signal(
     maxrtos_semaphore_id_t id,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id );
 
-/**
- * @brief Return the current count. Meant for tests and diagnostics.
- *
- * @return
- *     The count, or 0 if id is invalid.
- */
+/** @brief The count, or 0 if id is invalid. For tests and diagnostics. */
 uint32_t maxrtos_kernel_semaphore_count( maxrtos_semaphore_id_t id );
 
 /**
  * @brief Read a semaphore's value, maximum and number of waiters.
  *
- * @param[in] id
- *     Semaphore to read.
- *
- * @param[in] current_id
- *     The calling process; the semaphore must belong to its partition.
- *
- * @param[out] out_status
- *     Receives the snapshot. Any caller-supplied address must already
- *     have been validated by the architecture layer.
- *
- * @return
- *     MAXRTOS_OK on success.
- *     MAXRTOS_ERR_INVALID_ID if the semaphore or process is invalid, or
- *     the semaphore belongs to another partition.
- *     MAXRTOS_ERR_INVALID_ARG if out_status is NULL.
+ * The architecture layer must already have validated out_status.
  */
 maxrtos_status_t maxrtos_kernel_semaphore_get_status(
     maxrtos_semaphore_id_t id,

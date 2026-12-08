@@ -19,11 +19,8 @@ _Static_assert(
 /* One bit per process ID: a miss detected but not yet handled. */
 static uint32_t s_pending_misses = 0U;
 
-/* Lower bound on the tick of the next timed event (IPC timeout, periodic
- * release or deadline). Every site that sets a wake_time or deadline_time
- * lowers it through maxrtos_kernel_timing_note_due(); the tick handler scans
- * the process pool only once the tick reaches it, then recomputes it. It
- * starts at 0 so the first tick after a reset scans and establishes it. */
+/* No timed event is due before this, so ticks until then skip scanning the
+ * process pool. 0 makes the first tick scan. */
 static maxrtos_time_t s_next_due = 0;
 
 void maxrtos_kernel_timing_reset( void )
@@ -264,7 +261,6 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
         }
         else if( delay == 0 )
         {
-            /* Nothing to wait for. */
             status = MAXRTOS_OK;
         }
         else
