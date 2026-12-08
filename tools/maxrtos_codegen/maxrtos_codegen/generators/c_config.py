@@ -39,10 +39,6 @@ def _stack_regions(cfg: RtosConfig) -> dict[str, list]:
 
 
 def _with_access_enum(obj):
-    """
-    Return a shallow copy of obj with .access_enum set to the correct
-    MAXRTOS_MPU_ACCESS_* suffix for its .access/.mpu_access string.
-    """
     access_str = (
         getattr(obj, "access", None)
         or getattr(obj, "mpu_access", None)
@@ -65,6 +61,7 @@ def _partitions_with_access_enum(
                 id=partition.id,
                 name=partition.name,
                 domain_size=partition.domain_size,
+                data_size=partition.data_size,
                 mpu_executable=partition.mpu_executable,
                 stack_region=partition.stack_region,
                 processes=partition.processes,
@@ -105,16 +102,12 @@ def _mpu_regions_with_access_enum(
 
 
 def _mask_expr(partition_ids: list[int]) -> str:
-    """C expression for a set of partitions, one bit each.
-
-    For example, partitions {0, 2} becomes "(1UL << 0U) | (1UL << 2U)".
-    """
+    """{0, 2} -> "(1UL << 0U) | (1UL << 2U)"."""
     return " | ".join(f"(1UL << {partition_id}U)" for partition_id in partition_ids)
 
 
 def _ports(cfg: RtosConfig) -> list[SimpleNamespace]:
-    """The ports in declaration order, so a port's index is its ID, with the
-    storage size and the partition-set expressions the templates need."""
+    """A port's ID is its declaration index."""
     return [
         SimpleNamespace(
             name=port.name,
@@ -130,7 +123,6 @@ def _ports(cfg: RtosConfig) -> list[SimpleNamespace]:
 
 
 def _sampling_ports(cfg: RtosConfig) -> list[SimpleNamespace]:
-    """The sampling ports in declaration order, so a port's index is its ID."""
     return [
         SimpleNamespace(
             name=port.name,
