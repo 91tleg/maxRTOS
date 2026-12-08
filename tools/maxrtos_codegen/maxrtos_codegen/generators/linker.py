@@ -17,28 +17,9 @@ def generate_linker_script(
     min_heap_size: int = 0x200,
     min_stack_size: int = 0x400,
 ) -> str:
-    """
-    Generate the linker script for an RTOS configuration.
+    """Generate the linker script.
 
-    Partition domains (one per partition, holding all its process stacks) are grouped by their configured
-    memory region so the linker template can emit deterministic NOLOAD
-    sections. Kernel data, BSS, heap, and the main stack are placed in the
-    first available non-flash memory region that is not assigned to
-    partition stacks.
-
-    Args:
-        cfg: Validated RTOS configuration.
-        config_path: Path to the source configuration file. Included in the
-            generated linker script for traceability.
-        min_heap_size: Minimum heap size in bytes.
-        min_stack_size: Minimum main stack size in bytes.
-
-    Returns:
-        The generated linker script as a string.
-
-    Raises:
-        ValueError: If no memory region is available for kernel data,
-            BSS, heap, and the main stack.
+    Raises ValueError if no memory region is left for kernel data.
     """
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
@@ -49,14 +30,10 @@ def generate_linker_script(
 
     template = env.get_template("linker.ld.j2")
 
-    # Group partition stacks by memory region. The template uses these
-    # groups to emit sequential NOLOAD sections without hard-coded
-    # addresses or manual offset calculations.
     stack_regions: dict[str, list] = {}
 
     for partition in cfg.partitions:
-        # Processes in offset order so the linker places input sections
-        # exactly where the schema's packing put them.
+        # Offset order, to match the schema's packing.
         ordered = [
             partition.processes[i]
             for i in sorted(
@@ -70,11 +47,10 @@ def generate_linker_script(
         ).append(SimpleNamespace(
             name=partition.name,
             domain_size=partition.domain_size,
+            data_size=partition.data_size,
             processes=ordered,
         ))
 
-    # Kernel .data, .bss, heap and the main stack go in the region chosen by
-    # the schema (it also checks that no unprivileged MPU region covers it).
     kernel_region = select_kernel_region(cfg.memory, set(stack_regions.keys()))
 
     if kernel_region is None:

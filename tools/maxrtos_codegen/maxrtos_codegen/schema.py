@@ -1,10 +1,4 @@
-"""
-Parsing and validation for RTOS partition-config JSON.
-
-This module only knows how to turn human-friendly strings ("512K", "0x08000000")
-into integers and check the structural invariants of the config. It does not
-know anything about C or linker-script syntax generation (see generators/).
-"""
+"""Parse and validate the partition-config JSON."""
 
 from __future__ import annotations
 
@@ -62,10 +56,8 @@ def require_c_ident(name: str, context: str) -> str:
 
 ACCESS_VALUES = {"read_only", "read_write", "no_access", "priv_read_only", "priv_read_write"}
 
-# Must match MAXRTOS_MPU_SYSTEM_REGION_COUNT in
-# arch/cortex_m7/include/maxrtos/arch/cortex_m7/mpu.h: background/
-# system regions occupy 0-7, region 8 is the reusable partition
-# slot, and 9-15 are static port regions.
+# Must match MAXRTOS_MPU_SYSTEM_REGION_COUNT in arch/cortex_m7/.../mpu.h.
+# Region 8 is the kernel's partition region.
 MPU_SYSTEM_REGION_COUNT = 8
 
 
@@ -95,13 +87,8 @@ class Process:
 
 @dataclass
 class Partition:
-    """A partition and its MPU memory domain.
-
-    All processes of a partition share one MPU region (the domain) that
-    covers every one of their stacks. The domain is a single naturally
-    aligned power-of-two block, so stacks are packed into it and the
-    domain is padded up to domain_size.
-    """
+    """A partition and its MPU domain: one naturally aligned power-of-two
+    block holding its process stacks and globals."""
     id: int
     name: str
     mpu_access: str
@@ -111,12 +98,12 @@ class Partition:
     type: str
     domain_size: int
     domain_alignment: int
-    # Byte offset of each process stack from the domain base, in the
-    # same order as processes.
+    # Offset of each stack from the domain base, ordered like processes.
     stack_offsets: list[int]
-    # Fully resolved health-monitor policy: every key of HM_FAULTS maps to
-    # a key of HM_ACTIONS.
+    # Every key of HM_FAULTS -> a key of HM_ACTIONS.
     health: dict[str, str] = field(default_factory=dict)
+    # Bytes reserved for globals; 0 = none.
+    data_size: int = 0
 
 
 @dataclass
@@ -136,14 +123,7 @@ class MpuRegion:
 
 @dataclass
 class Port:
-    """A statically declared queuing port between partitions.
-
-    The port lives in the kernel (see kernel/queue_port.h); the application
-    names it by the generated PORT_ID_<name>. Only the partitions listed as
-    senders may send on it and only those listed as receivers may receive.
-    The generated configuration creates it once in maxrtos_config_init(),
-    before any partition can send or receive.
-    """
+    """A queuing port, held by the kernel."""
     name: str
     message_size: int
     capacity: int
@@ -153,13 +133,7 @@ class Port:
 
 @dataclass
 class SamplingPort:
-    """A statically declared sampling port between partitions.
-
-    Like a Port, it lives in the kernel and is named by the generated
-    SAMPLING_PORT_ID_<name>. It holds one message: a write replaces it, a read
-    returns the latest. Only the partitions listed as writers may write and
-    only those listed as readers may read.
-    """
+    """A sampling port, held by the kernel."""
     name: str
     message_size: int
     writer_ids: list[int]
@@ -171,8 +145,7 @@ class SamplingPort:
 MAX_QUEUE_PORTS = 8
 MAX_SAMPLING_PORTS = 8
 
-# Must match the kernel defaults in include/maxrtos/config.h. They are the
-# upper bounds of the limits the generator derives (see Limits).
+# Kernel defaults in include/maxrtos/config.h; upper bounds of Limits.
 MAX_PROCESSES = 16
 MAX_PRIORITY = 31
 MAX_PARTITIONS = 8
@@ -181,9 +154,7 @@ MAX_MUTEXES = 8
 MAX_SEMAPHORES = 8
 MAX_BUFFERS = 8
 
-# Optional "limits" keys -> the kernel limit they set and its upper bound.
-# These objects are created by the application at run time, so the model
-# cannot count them; a limit that is not given keeps the kernel default.
+# "limits" keys for objects created at run time, which the model cannot count.
 _RUNTIME_OBJECT_LIMITS = {
     "mutexes": ("max_mutexes", MAX_MUTEXES),
     "semaphores": ("max_semaphores", MAX_SEMAPHORES),
@@ -192,17 +163,10 @@ _RUNTIME_OBJECT_LIMITS = {
 
 MPU_MIN_REGION_SIZE = 32
 
-# A process's saved context is 200 bytes (the registers, s16-s31 and the
-# extended exception frame, see context_switch.c), a system call or interrupt
-# stacks another 104-byte frame, and the process needs some of its own. Below
-# this a stack cannot be right.
+# Saved context (200 bytes), another exception frame (104) and some of its own.
 MIN_STACK_SIZE = 512
 
-# Fault classes the architecture layer actually raises, mapped to the C
-# enumerator suffix in maxrtos/kernel/health_monitor.h
-# (MAXRTOS_FAULT_<suffix>). UNEXPECTED_RETURN exists in the kernel enum but
-# nothing raises it yet, so it is not configurable. DEADLINE_EXCEEDED is
-# raised by the kernel's deadline supervision (process time_capacity_ticks).
+# Fault classes the architecture layer raises -> MAXRTOS_FAULT_<suffix>.
 HM_FAULTS = {
     "memory_access": "MEMORY_ACCESS",
     "bus_error": "BUS_ERROR",
@@ -211,8 +175,7 @@ HM_FAULTS = {
     "deadline_exceeded": "DEADLINE_EXCEEDED",
 }
 
-# "ignore" is deliberately absent: for every raised fault it resumes the
-# faulting instruction, which faults again forever.
+# No "ignore": the faulting instruction would fault forever.
 HM_ACTIONS = {
     "restart_process": "RESTART_PROCESS",
     "halt_partition": "HALT_PARTITION",
@@ -220,10 +183,7 @@ HM_ACTIONS = {
 
 HM_DEFAULT_ACTION = "restart_process"
 
-# A partition's privilege is fixed by its type. Application partitions run
-# unprivileged; only a system partition (platform software such as a driver
-# partition) runs privileged, for all of its processes together, because they
-# share one memory domain.
+# Only "system" partitions run privileged.
 PARTITION_TYPES = ("application", "system")
 
 _LEGACY_PARTITION_KEYS = ("stack_size", "stack_alignment", "priority", "entry_symbol")
@@ -237,8 +197,7 @@ def _next_pow2(n: int) -> int:
 
 
 def _domain_bytes(parts: list["Partition"]) -> int:
-    """Bytes a set of domains occupy when placed in id order, each
-    aligned to its own size (MPU rule), assuming a region-aligned origin."""
+    """Bytes the domains occupy, placed in id order, each size-aligned."""
     cursor = 0
     for p in sorted(parts, key=lambda x: x.id):
         cursor = (cursor + p.domain_alignment - 1) // p.domain_alignment * p.domain_alignment
@@ -246,13 +205,12 @@ def _domain_bytes(parts: list["Partition"]) -> int:
     return cursor
 
 
-def _pack_domain(processes: list[Process]) -> tuple[int, int, list[int]]:
-    """Pack process stacks into one MPU domain.
+def _pack_domain(processes: list[Process],
+                 data_size: int = 0) -> tuple[int, int, list[int]]:
+    """Pack stacks, then globals, into one domain.
 
-    Stacks are placed in descending-alignment order (ties keep JSON order)
-    to minimise padding. Returns (domain_size, domain_alignment, offsets)
-    where offsets are indexed like `processes`. domain_size is a power of
-    two >= the MPU minimum, and the domain must be aligned to itself.
+    Returns (domain_size, domain_alignment, offsets), offsets ordered like
+    processes.
     """
     order = sorted(range(len(processes)), key=lambda i: -processes[i].stack_alignment)
     offsets = [0] * len(processes)
@@ -262,40 +220,28 @@ def _pack_domain(processes: list[Process]) -> tuple[int, int, list[int]]:
         cursor = (cursor + pr.stack_alignment - 1) // pr.stack_alignment * pr.stack_alignment
         offsets[i] = cursor
         cursor += pr.stack_size
+    # Above the stacks, so the lowest stack still overflows out of the domain.
+    if data_size > 0:
+        cursor = (cursor + 7) // 8 * 8 + data_size
     domain_size = max(_next_pow2(cursor), MPU_MIN_REGION_SIZE)
     return domain_size, domain_size, offsets
 
 
 @dataclass
 class Limits:
-    """Sizes of the kernel's static tables for this configuration.
-
-    The kernel sizes its tables from the MAXRTOS_MAX_* macros in
-    maxrtos/config.h, whose defaults suit the largest configuration. These
-    values are the smallest that fit the model, so a small configuration does
-    not pay RAM for 8 partitions of 32 priorities it never uses.
-    maxrtos-codegen --emit-limits writes them as maxrtos_limits.h, which the
-    build force-includes into the kernel, the architecture layer and the
-    application alike: they change the size of structures that are shared
-    between them.
-    """
+    """Smallest MAXRTOS_MAX_* values that fit the model (--emit-limits)."""
     # One more than the highest partition id.
     max_partitions: int
     max_processes: int
-    # The highest priority a process is declared with, unless raised.
     max_priority: int
-    # Depth of one ready queue: a power of two (the queue index wraps with a
-    # mask) at least the most processes any one partition has, since all of
-    # them may end up at one priority.
+    # Power of two: the queue index wraps with a mask.
     max_ready_per_priority: int
     max_frame_slots: int
-    # The most processes any one partition has: what a ready queue must hold.
     max_processes_per_partition: int
     # None keeps the kernel default.
     max_mutexes: int | None = None
     max_semaphores: int | None = None
     max_buffers: int | None = None
-    # Set to the number of declared ports; None when there are none.
     max_queue_ports: int | None = None
     max_sampling_ports: int | None = None
 
@@ -306,14 +252,12 @@ class RtosConfig:
     memory: dict[str, MemoryRegion]
     partitions: list[Partition]
     frame_schedule: list[FrameSlot]
-    # Length of one kernel tick. The application sets its tick timer from it.
     tick_period_ns: int
     mpu_regions: list[MpuRegion]
     stack_region_name: str
     ports: list[Port]
     sampling_ports: list[SamplingPort]
-    # Value of MPU_CTRL.PRIVDEFENA. False (the default) denies every access
-    # not permitted by a region, privileged included.
+    # MPU_CTRL.PRIVDEFENA.
     privileged_default_map: bool = False
     limits: Limits | None = None
 
@@ -334,7 +278,6 @@ def _parse_tick_period(schedule: dict) -> int:
 def _parse_limits(raw: object, partitions: list["Partition"],
                   frame_slots: int, queue_ports: int,
                   sampling_ports: int) -> Limits:
-    """Derive the kernel limits from the model and the optional "limits" object."""
     if not isinstance(raw, dict):
         raise ConfigError("limits must be an object")
     allowed = {"max_priority", *_RUNTIME_OBJECT_LIMITS}
@@ -355,8 +298,7 @@ def _parse_limits(raw: object, partitions: list["Partition"],
     used_priority = max(pr.priority for p in partitions for pr in p.processes)
     max_priority = used_priority
     if "max_priority" in raw:
-        # Raise it when the application sets a priority at run time that no
-        # process is declared with.
+        # For priorities set only at run time.
         max_priority = _int_in("max_priority", used_priority, MAX_PRIORITY)
 
     per_partition = max(len(p.processes) for p in partitions)
@@ -383,7 +325,7 @@ def _parse_limits(raw: object, partitions: list["Partition"],
 
 
 def _parse_health_policy(raw: object, ctx: str) -> dict[str, str]:
-    """Validate one health_monitor object -> {fault: action} (may be partial)."""
+    """-> {fault: action}, possibly partial."""
     if not isinstance(raw, dict):
         raise ConfigError(f"{ctx} must be an object mapping fault names to actions")
     policy: dict[str, str] = {}
@@ -409,9 +351,8 @@ def _parse_health_policy(raw: object, ctx: str) -> dict[str, str]:
 
 
 def select_kernel_region(memory: dict, stack_region_names: set[str]) -> str | None:
-    """The memory region holding kernel .data/.bss, heap and the main stack:
-    the first region that is neither flash nor holds partition stacks, so the
-    choice is deterministic. None when every RAM region holds stacks."""
+    """Region for kernel data: the first that is neither flash nor holds
+    stacks."""
     for name in memory:
         if name not in stack_region_names and name != "flash":
             return name
@@ -422,7 +363,6 @@ _SAMPLING_PORT_KEYS = ("name", "message_size", "writers", "readers")
 
 
 def _partition_set(raw: dict, key: str, ctx: str, name_to_id: dict[str, int]) -> list[int]:
-    """The partitions a port lists under `key`, as sorted ids."""
     names = raw[key]
     if not isinstance(names, list) or len(names) == 0:
         raise ConfigError(f"{ctx}.{key} must be a non-empty list of partition names")
@@ -620,7 +560,13 @@ def load_config(raw: dict) -> RtosConfig:
                 Process(pname, stack_size, stack_align, prio, period, capacity)
             )
 
-        domain_size, domain_align, offsets = _pack_domain(processes)
+        data_size = parse_size(p.get("data_size", 0))
+        if isinstance(p.get("data_size"), bool) or data_size < 0:
+            raise ConfigError(
+                f"{ctx}.data_size must be a size of zero or more, got {p['data_size']!r}"
+            )
+
+        domain_size, domain_align, offsets = _pack_domain(processes, data_size)
 
         partitions.append(
             Partition(
@@ -635,6 +581,7 @@ def load_config(raw: dict) -> RtosConfig:
                 domain_alignment=domain_align,
                 stack_offsets=offsets,
                 health=health,
+                data_size=data_size,
             )
         )
 
@@ -730,8 +677,6 @@ def load_config(raw: dict) -> RtosConfig:
             )
         )
 
-    # Partition stack regions must not silently collide with declared background MPU regions
-    # that are marked no_access.
     for mr in mpu_regions:
         if mr.access != "no_access":
             continue
@@ -744,17 +689,8 @@ def load_config(raw: dict) -> RtosConfig:
                     f"{p.stack_region!r} used for partition stacks"
                 )
 
-    # Every memory region used as a partition stack_region must be fully covered by
-    # at least one priv_read_write background region. maxrtos_arch_init_stack() runs
-    # privileged (called from maxrtos_config_start() at boot, before any context
-    # switch has happened, and again from fault_handlers.c's restart-process path)
-    # and writes directly into that memory. Region 8 (the reusable partition-window
-    # slot) only describes whichever partition is *currently scheduled* -  at boot,
-    # and for any non-scheduled partition, it describes nothing. Without a covering
-    # background region, that write has no permitting MPU region at all and faults
-    # with DACCVIOL on real hardware (confirmed twice: once for kernel DTCM/MSP
-    # stack, once for this exact SRAM/partition-stack case). This check exists so
-    # that gap is caught here, at generation time, instead of as a runtime fault.
+    # The kernel writes initial contexts into stacks of partitions that are not
+    # scheduled, so stack regions need a privileged background region.
     stack_region_names_used = {p.stack_region for p in partitions}
     for region_name in stack_region_names_used:
         region = memory[region_name]
@@ -855,8 +791,6 @@ def load_config(raw: dict) -> RtosConfig:
             reader_ids=_partition_set(prt, "readers", ctx, name_to_id),
         ))
 
-    # Partition domains are linker-packed into their stack region and are the
-    # only things in it that the schema sizes.
     for region_name in by_region:
         region = memory[region_name]
         stack_bytes = _domain_bytes(by_region[region_name])
@@ -872,8 +806,7 @@ def load_config(raw: dict) -> RtosConfig:
         raise ConfigError("mpu.privileged_default_map must be true or false")
 
     if not privdefena:
-        # Deny-by-default: privileged kernel code (handlers, the scheduler,
-        # the MPU driver) then needs regions too. Check the ones we can know.
+        # Deny-by-default: the kernel needs regions too.
         flash = memory.get("flash")
         if flash is not None and not any(
             mr.access in ("read_only", "priv_read_only", "read_write", "priv_read_write")
@@ -902,10 +835,7 @@ def load_config(raw: dict) -> RtosConfig:
                     f"data, stacks and IPC objects placed there would fault"
                 )
 
-    # The kernel's own data -- the ports with their queue state, wait lists and
-    # message storage, the process table, the schedulers -- lives in the kernel
-    # region. A background MPU region that unprivileged code can use over any
-    # of it would let a partition corrupt that state, so refuse it.
+    # Unprivileged code must not reach the kernel's data.
     kernel_region = select_kernel_region(memory, set(by_region))
     if kernel_region is not None:
         kr = memory[kernel_region]
@@ -922,10 +852,7 @@ def load_config(raw: dict) -> RtosConfig:
                     f"Use 'priv_read_write' or move the region"
                 )
 
-    # An MPU region unprivileged code can use must not undo what the partitions
-    # are for: it must not make writable memory executable, make flash writable,
-    # or cover a partition's stack domain, which belongs to that partition alone
-    # while it runs.
+    # Nor write code, execute writable memory, or reach a partition's domain.
     for mr in mpu_regions:
         if mr.access not in ("read_only", "read_write"):
             continue

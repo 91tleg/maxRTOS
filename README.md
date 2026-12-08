@@ -9,7 +9,8 @@ C and a linker script at build time.
 ## What it provides
 
 - **Time partitioning:** a fixed major frame of partition slots.
-- **Spatial partitioning:** one MPU domain per partition, with an optional
+- **Spatial partitioning:** one MPU domain per partition, holding its stacks
+  and any globals placed in it, with an optional
   deny-by-default map (`privileged_default_map: false`).
 - **Processes:** several per partition, each with its own stack, priority,
   and optional `period` / `time_capacity` (deadline supervision).

@@ -35,12 +35,8 @@ file(GLOB CODEGEN_SOURCES CONFIGURE_DEPENDS
     ${MAXRTOS_ROOT}/tools/maxrtos_codegen/maxrtos_codegen/templates/*.j2
 )
 
-# add_emu_test(<name> <source> <module.json>)
-#
-# Builds one self-checking firmware from the given source and a
-# maxrtos_config generated from the given module JSON, and registers a
-# CTest that runs it under QEMU. The firmware ends QEMU through
-# semihosting, so the QEMU exit status is the test verdict.
+# add_emu_test(<name> <source> <module.json>): the QEMU exit status, set through
+# semihosting, is the verdict.
 function(add_emu_test name source config)
     set(gen ${CMAKE_CURRENT_BINARY_DIR}/gen_${name})
     set(target emu_${name})
@@ -118,6 +114,7 @@ add_emu_test(mutex_release_on_restart test_mutex_release_on_restart.c module.jso
 add_emu_test(semaphore           test_semaphore.c           module.json)
 add_emu_test(timed_wait          test_timed_wait.c          module.json)
 add_emu_test(time_args           test_time_args.c           module.json)
+add_emu_test(partition_data      test_partition_data.c      module_data.json)
 add_emu_test(priority            test_priority.c            module_priority.json)
 
 # FPU instructions, with the soft-float calling convention the kernel uses.
