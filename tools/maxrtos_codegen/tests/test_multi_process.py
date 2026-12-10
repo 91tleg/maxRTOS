@@ -459,6 +459,35 @@ def test_an_unprivileged_region_past_the_stack_domains_is_fine():
     load_config(raw)
 
 
+def _unaligned_sram():
+    """A 128K domain in a region that starts on a 64K boundary: the linker
+    places it at 0x24020000."""
+    raw = _base([{"id": 0, "name": "a", "mpu": {}, "processes": [_proc("a1", "128K", "1K")]}])
+    raw["schedule"]["major_frame"] = [{"partition": 0, "duration_ticks": 1}]
+    raw["memory"]["sram"] = {"origin": "0x24010000", "size": "448K"}
+    raw["mpu"]["privileged_default_map"] = True
+    return raw
+
+
+def test_a_region_over_a_domain_moved_up_by_alignment_is_refused():
+    raw = _with_region(_unaligned_sram(), base="0x24030000", size="64K", access="read_write")
+    with pytest.raises(ConfigError, match="partition stack domains"):
+        load_config(raw)
+
+
+def test_a_region_past_a_domain_moved_up_by_alignment_is_fine():
+    load_config(
+        _with_region(_unaligned_sram(), base="0x24040000", size="64K", access="read_write")
+    )
+
+
+def test_alignment_padding_counts_against_the_region_size():
+    raw = _unaligned_sram()
+    raw["memory"]["sram"]["size"] = "128K"
+    with pytest.raises(ConfigError, match="require 196608 bytes"):
+        load_config(raw)
+
+
 def test_tick_period_is_emitted_in_the_header():
     raw = _base()
     raw["schedule"]["tick_period_ns"] = 800000

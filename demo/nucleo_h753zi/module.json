@@ -92,8 +92,8 @@
       },
       {
         "number": 1,
-        "base": "0x58000000",
-        "size": "512K",
+        "base": "0x58020000",
+        "size": "8K",
         "access": "read_write",
         "executable": false
       },

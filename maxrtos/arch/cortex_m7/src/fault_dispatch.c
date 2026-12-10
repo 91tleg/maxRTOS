@@ -83,28 +83,39 @@ void maxrtos_arch_handle_process_fault(
             if( faulting_pcb == current_pcb )
             {
                 maxrtos_process_id_t next_id;
-                maxrtos_process_control_block_t * next_pcb;
 
                 /* Yield, so equal-priority processes go first. */
-                if( maxrtos_partition_yield(
-                        s_table, faulting_pcb->partition_id, &next_id ) !=
-                    MAXRTOS_OK )
+                status = maxrtos_partition_yield(
+                    s_table, faulting_pcb->partition_id, &next_id );
+
+                if( status == MAXRTOS_ERR_QUEUE_EMPTY )
                 {
-                    maxrtos_arch_fatal();
+                    /* It is waiting for its release, and nothing else is
+                     * ready. */
+                    maxrtos_arch_idle_enter_discarding_current();
                 }
-
-                next_pcb = maxrtos_process_get( next_id );
-
-                if( next_pcb == NULL )
+                else
                 {
-                    maxrtos_arch_fatal();
-                }
+                    maxrtos_process_control_block_t * next_pcb;
 
-                /* Clear current so PendSV does not save over the fresh
-                 * frame. */
-                maxrtos_arch_set_current_pcb( NULL );
-                maxrtos_arch_set_next_pcb( next_pcb );
-                maxrtos_arch_request_context_switch();
+                    if( status != MAXRTOS_OK )
+                    {
+                        maxrtos_arch_fatal();
+                    }
+
+                    next_pcb = maxrtos_process_get( next_id );
+
+                    if( next_pcb == NULL )
+                    {
+                        maxrtos_arch_fatal();
+                    }
+
+                    /* Clear current so PendSV does not save over the fresh
+                     * frame. */
+                    maxrtos_arch_set_current_pcb( NULL );
+                    maxrtos_arch_set_next_pcb( next_pcb );
+                    maxrtos_arch_request_context_switch();
+                }
             }
             else
             {

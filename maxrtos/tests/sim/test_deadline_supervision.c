@@ -20,6 +20,8 @@
  *   having used no CPU.
  * - A miss under halt_partition stops that partition and only that
  *   partition.
+ * - A restarted periodic process starts at its next release, so one
+ *   late release causes one miss.
  * - A process blocked on IPC when its deadline expires is restarted
  *   and leaves the wait list.
  * - While a process waits for its next release and nothing else is
@@ -184,22 +186,80 @@ static void test_an_overrun_is_detected_and_the_process_restarted( void )
 
     misses = process( 0U, 0U )->deadline_misses;
 
-    /* Missed on every release and restarted at its entry each time. A restart
-     * begins a new release, so a miss can also fall while the process is
-     * waiting in the queue for its partition's next slot: about two per frame,
-     * and it runs again from its entry whenever it next gets the CPU. */
-    SIM_EXPECT( misses >= 30U );
-    SIM_EXPECT( s_attempts >= misses / 2U );
-
-    /* The deadline at tick 3 is detected by that tick and acted on by the
-     * next. */
+    /* Missed once per release, and restarted at its entry for the next. */
+    SIM_EXPECT( misses >= 19U );
+    SIM_EXPECT( misses <= 20U );
+    SIM_EXPECT( s_attempts >= misses );
     SIM_EXPECT_EQ( s_release_tick[ 0 ], 0U );
-    SIM_EXPECT_EQ( s_release_tick[ 1 ], 4U );
+    SIM_EXPECT_EQ( s_release_tick[ 1 ], FRAME );
+    SIM_EXPECT_EQ( s_release_tick[ 2 ], 2U * FRAME );
 
     /* The other partition and the schedule are unaffected. */
     SIM_EXPECT( s_other_progress > 100U );
     SIM_EXPECT( !sim_halted() );
     sim_shutdown();
+}
+
+static volatile uint32_t s_late_once;
+static volatile uint32_t s_work_cycles;
+static void * volatile s_arg;
+static uint32_t s_marker;
+
+/* Overruns its first release only. */
+static void late_once( void * arg )
+{
+    s_arg = arg;
+
+    if( s_late_once != 0U )
+    {
+        s_late_once = 0U;
+
+        /* Spin until restarted. Small steps: the simulator charges a step
+         * in full even if the process is restarted partway through it. */
+        for( ;; )
+        {
+            sim_cpu_work( 100U );
+        }
+    }
+
+    for( ;; )
+    {
+        note_release();
+        sim_cpu_work( s_work_cycles );
+        ( void ) maxrtos_periodic_wait();
+    }
+}
+
+static void check_one_miss(
+    uint32_t capacity,
+    uint32_t work_cycles )
+{
+    sim_system_spec_t spec;
+
+    reset();
+    s_late_once = 1U;
+    s_work_cycles = work_cycles;
+    s_arg = NULL;
+
+    sim_spec_two_partitions( &spec, late_once, bystander );
+    spec.partition[ 0 ].process[ 0 ].arg = &s_marker;
+    spec.partition[ 0 ].process[ 0 ].period = FRAME;
+    spec.partition[ 0 ].process[ 0 ].time_capacity = capacity;
+    sim_build( &spec );
+
+    SIM_REQUIRE( sim_start( 20U * FRAME ) );
+
+    SIM_EXPECT_EQ( process( 0U, 0U )->deadline_misses, 1U );
+    SIM_EXPECT( s_releases >= 18U );
+    SIM_EXPECT( s_arg == &s_marker ); /* restarted with its argument */
+    SIM_EXPECT( !sim_halted() );
+    sim_shutdown();
+}
+
+static void test_one_late_release_causes_one_miss( void )
+{
+    check_one_miss( 1U, SIM_CYCLES_PER_TICK / 4U );
+    check_one_miss( 4U, 2U * SIM_CYCLES_PER_TICK );
 }
 
 static void test_the_deadline_is_wall_clock_not_a_cpu_budget( void )
@@ -468,6 +528,9 @@ static sim_case_t const s_cases[] = {
         test_an_overrun_is_detected_and_the_process_restarted,
         "An overrun is detected at its deadline; the process is restarted and "
         "re-released" ),
+    SIM_CASE(
+        test_one_late_release_causes_one_miss,
+        "A process late once misses once" ),
     SIM_CASE(
         test_the_deadline_is_wall_clock_not_a_cpu_budget,
         "A starved process misses its deadline having used no CPU" ),

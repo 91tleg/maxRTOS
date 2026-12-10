@@ -707,7 +707,7 @@ static void test_restart_of_a_timed_waiter_makes_it_ready_now( void )
     printf( "test_restart_of_a_timed_waiter_makes_it_ready_now: PASS\n" );
 }
 
-static void test_restart_of_a_periodic_waiter_makes_it_ready_now( void )
+static void test_restart_of_a_periodic_waiter_waits_for_its_release( void )
 {
     maxrtos_health_monitor_t hm;
     maxrtos_process_id_t p;
@@ -739,13 +739,24 @@ static void test_restart_of_a_periodic_waiter_makes_it_ready_now( void )
             &hm, &s_table, p, MAXRTOS_FAULT_DEADLINE_EXCEEDED, &action ) ==
         MAXRTOS_OK );
 
-    assert( pcb->state == MAXRTOS_PROCESS_STATE_READY );
+    assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
     assert( pcb->periodic_waiting == false );
-    assert( pcb->wake_time == MAXRTOS_TIME_NONE );
-    assert( pcb->release_time == 2U );
-    assert( pcb->deadline_time == 22U );
+    assert( pcb->restart_waiting == true );
+    assert( pcb->wake_time == 50U );
+    assert( pcb->deadline_time == MAXRTOS_TIME_NONE );
 
-    printf( "test_restart_of_a_periodic_waiter_makes_it_ready_now: PASS\n" );
+    advance( 47U );
+    assert( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED );
+
+    /* Released on schedule, with no call result to deliver. */
+    advance( 1U );
+    assert( pcb->state != MAXRTOS_PROCESS_STATE_BLOCKED );
+    assert( pcb->restart_waiting == false );
+    assert( pcb->ipc_result_pending == false );
+    assert( pcb->release_time == 50U );
+    assert( pcb->deadline_time == 70U );
+
+    printf( "test_restart_of_a_periodic_waiter_waits_for_its_release: PASS\n" );
 }
 
 static void test_restart_of_an_ipc_waiter_leaves_the_wait_list( void )
@@ -886,7 +897,7 @@ int main( void )
     test_a_lone_timed_waiter_blocks_and_the_partition_idles();
     test_timed_wait_of_zero_returns_at_once_and_keeps_the_cpu();
     test_timed_wait_rejects_bad_calls();
-    test_restart_of_a_periodic_waiter_makes_it_ready_now();
+    test_restart_of_a_periodic_waiter_waits_for_its_release();
     test_restart_of_a_timed_waiter_makes_it_ready_now();
     test_restart_of_an_ipc_waiter_leaves_the_wait_list();
     test_periodic_release_and_deadline_past_32_bits();

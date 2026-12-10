@@ -174,7 +174,7 @@ void sim_build( sim_system_spec_t const * spec )
 
     maxrtos_arch_mpu_set_config( &sys->mpu );
 
-    /* Static regions, as in the demo's module.json. */
+    /* Static regions, like the demo's. */
     ( void ) maxrtos_arch_mpu_configure_region(
         0U, 0x08000000UL, 0x200000UL, MAXRTOS_MPU_ACCESS_READ_ONLY, true );
     ( void ) maxrtos_arch_mpu_configure_region(

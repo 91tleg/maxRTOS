@@ -11,6 +11,7 @@
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/partition.h"
+#include "maxrtos/kernel/scheduler.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 #include "maxrtos/kernel/waitlist.h"
@@ -82,7 +83,25 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
 
     if( ( status == MAXRTOS_OK ) && ( pcb != NULL ) )
     {
-        maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
+        if( ( pcb->period > 0 ) &&
+            ( pcb->state == MAXRTOS_PROCESS_STATE_READY ) )
+        {
+            /* A periodic process starts again at its next release. */
+            status = maxrtos_scheduler_remove_process(
+                &table->scheduler_ctx[ pcb->partition_id ], id );
+
+            if( status == MAXRTOS_OK )
+            {
+                status = maxrtos_process_set_state(
+                    id, MAXRTOS_PROCESS_STATE_BLOCKED );
+                maxrtos_process_wait_for_release(
+                    pcb, maxrtos_kernel_time_now() );
+            }
+        }
+        else
+        {
+            maxrtos_process_rearm_timing( pcb, maxrtos_kernel_time_now() );
+        }
     }
 
     return status;

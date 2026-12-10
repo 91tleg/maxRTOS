@@ -5,6 +5,7 @@
 
 #include "sim_system.h"
 #include "sim_test.h"
+#include "sim_mpu_regs.h"
 
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/yield.h"
@@ -328,6 +329,42 @@ static void test_peripheral_regions_are_device_memory( void )
     SIM_EXPECT_EQ( attributes_at( 0xA0000000UL ), device );
 }
 
+static void test_regions_left_by_earlier_code_are_disabled( void )
+{
+    /* Enabled, 128K, full access. */
+    uint32_t const rasr = ( 3UL << 24U ) | ( 16UL << 1U ) | 1UL;
+    uint32_t const leftover[] = { 6U, 7U, 8U, 12U };
+    uint32_t base;
+    uint32_t size;
+    uint32_t access;
+    unsigned i;
+
+    build_two( watcher );
+
+    for( i = 0U; i < 4U; i++ )
+    {
+        sim_mpu_write( SIM_MPU_REG_RNR, leftover[ i ] );
+        sim_mpu_write( SIM_MPU_REG_RBAR, SIM_DTCM_BASE );
+        sim_mpu_write( SIM_MPU_REG_RASR, rasr );
+    }
+
+    maxrtos_arch_mpu_init( false );
+
+    for( i = 0U; i < 4U; i++ )
+    {
+        SIM_EXPECT(
+            !sim_mpu_region_info( leftover[ i ], &base, &size, &access ) );
+    }
+
+    /* The configured ones stay. */
+    for( i = 0U; i < 4U; i++ )
+    {
+        SIM_EXPECT( sim_mpu_region_info( i, &base, &size, &access ) );
+    }
+
+    sim_shutdown();
+}
+
 static sim_case_t const s_cases[] = {
     SIM_CASE(
         test_process_can_use_its_own_partitions_memory,
@@ -352,6 +389,9 @@ static sim_case_t const s_cases[] = {
     SIM_CASE(
         test_peripheral_regions_are_device_memory,
         "Peripheral regions are Device memory, not cacheable" ),
+    SIM_CASE(
+        test_regions_left_by_earlier_code_are_disabled,
+        "MPU regions left enabled by earlier code are disabled" ),
 };
 
 int main(

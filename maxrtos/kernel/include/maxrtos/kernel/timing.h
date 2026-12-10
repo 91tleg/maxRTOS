@@ -33,6 +33,14 @@ void maxrtos_process_rearm_timing(
     maxrtos_time_t now );
 
 /**
+ * @brief Make a restarted periodic process wait for its next release, so that
+ *        its releases stay on schedule. The caller blocks it.
+ */
+void maxrtos_process_wait_for_release(
+    maxrtos_process_control_block_t * pcb,
+    maxrtos_time_t now );
+
+/**
  * @brief Complete the running process's release and wait for the next.
  *
  * Returns MAXRTOS_OK without blocking on an overrun, otherwise MAXRTOS_PENDING.
@@ -56,7 +64,7 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
     maxrtos_time_t delay,
     maxrtos_process_id_t * out_next_id );
 
-/** @brief Release due periodic and timed waits. Returns how many. */
+/** @brief Release due periodic, timed and restart waits. Returns how many. */
 size_t maxrtos_kernel_release_periodic(
     maxrtos_partition_table_t * table,
     maxrtos_time_t now );

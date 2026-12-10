@@ -80,6 +80,8 @@ typedef struct process_control_block_s
     maxrtos_time_t deadline_time;
     bool periodic_waiting;
     bool timed_waiting;
+    /** Restarted, and waiting for its next release to begin. */
+    bool restart_waiting;
     uint32_t deadline_misses;
 
     maxrtos_process_entry_t entry;
