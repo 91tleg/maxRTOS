@@ -131,8 +131,7 @@ void maxrtos_arch_svc_dispatch(
     uint32_t * stacked_args,
     uint8_t svc_number )
 {
-    if( ( stacked_args == NULL ) ||
-        ( svc_number >= ( uint8_t ) MAXRTOS_SVC_COUNT ) )
+    if( stacked_args == NULL )
     {
         maxrtos_arch_svc_invalid();
     }
@@ -243,7 +242,8 @@ void maxrtos_arch_svc_dispatch(
 
         default:
         {
-            maxrtos_arch_svc_invalid();
+            /* An unknown number is a fault of the caller alone. */
+            maxrtos_arch_handle_fault( MAXRTOS_FAULT_ILLEGAL_INSTRUCTION );
             break;
         }
     }
