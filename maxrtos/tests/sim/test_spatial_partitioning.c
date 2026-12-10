@@ -1,28 +1,12 @@
 /**
  * @file test_spatial_partitioning.c
- * @brief Memory isolation between partitions, enforced by the MPU
- *        driver programmed on every context switch.
- *
- * The MPU driver under test is the production one (arch/cortex_m7/src/mpu_hw.c)
- * writing to a register-level MPU model. Simulated unprivileged code touches
- * memory through the model, so a violation raises a real fault through the
- * production recovery path.
- *
- * Verifies
- * - A process can use its own partition's memory.
- * - A process cannot read or write another partition's memory.
- * - A process cannot read or write kernel memory.
- * - IPC ports are not memory a partition can map: the MPU maps exactly
- *   the running partition's memory and nothing else, and follows every
- *   partition switch.
- * - Processes of one partition share that partition's memory
- *   (partition-level isolation, by design).
- * - Flash (code and constants) is read-only for every partition.
+ * @brief Memory isolation between partitions, enforced by the MPU.
  */
 
 #include "sim_system.h"
 #include "sim_test.h"
 
+#include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/yield.h"
 
 #define CANARY       ( 0xC0FFEE42UL )
@@ -81,7 +65,6 @@ static void reset( void )
     s_done = 0U;
 }
 
-/* Address of a probe word in the given partition's domain. */
 static uint32_t domain_probe(
     uint32_t partition,
     uint32_t stack_index )
@@ -134,8 +117,7 @@ static void test_peer_processes_share_their_partitions_memory( void )
     build_two( own_memory_user );
     SIM_REQUIRE( sim_start( 30U ) );
 
-    /* The write into the peer process's stack succeeded and landed:
-     * isolation is per partition, not per process. */
+    /* Isolation is per partition, not per process. */
     SIM_REQUIRE_EQ( s_done, 1U );
     SIM_EXPECT_EQ( s_ok_read, 1U );
     peer_word = sim_mem_ptr( domain_probe( 0U, 1U ), 4U );
@@ -143,9 +125,6 @@ static void test_peer_processes_share_their_partitions_memory( void )
     SIM_EXPECT_EQ( *peer_word, 0x33334444UL );
     sim_shutdown();
 }
-
-/* ---- Denied accesses ------------------------------------------------------
- */
 
 static volatile uint32_t s_target_address;
 static volatile uint32_t s_do_write;
@@ -166,7 +145,7 @@ static void trespasser( void * arg )
         ( void ) sim_read32( s_target_address, &value );
     }
 
-    /* Only reachable if the access was allowed or the fault was ignored. */
+    /* Not reached if the access faults. */
     s_returned_from_denied_access++;
 
     for( ;; )
@@ -175,7 +154,7 @@ static void trespasser( void * arg )
     }
 }
 
-/* Run a trespass against `address`; return the canary word (or NULL). */
+/* Returns the canary word, or NULL if unmapped. */
 static uint32_t * run_trespass(
     uint32_t address,
     uint32_t is_write )
@@ -201,8 +180,7 @@ static uint32_t * run_trespass(
 
 static void expect_denied( uint32_t * word )
 {
-    /* The access faulted (not just failed quietly): the process was
-     * restarted by the health monitor and tried again. */
+    /* It faulted, was restarted and tried again. */
     SIM_EXPECT( s_attempts >= 2U );
     SIM_EXPECT_EQ( s_returned_from_denied_access, 0U );
 
@@ -211,7 +189,6 @@ static void expect_denied( uint32_t * word )
         SIM_EXPECT_EQ( *word, CANARY );
     }
 
-    /* The rest of the system carried on. */
     SIM_EXPECT( s_peer_progress > 100U );
     SIM_EXPECT( !sim_halted() );
 }
@@ -220,7 +197,6 @@ static void test_foreign_partition_memory_is_inaccessible( void )
 {
     uint32_t * word;
 
-    /* Partition 0 writes, then reads, partition 1's memory. */
     word = run_trespass( domain_probe( 1U, 0U ), 1U );
     expect_denied( word );
     sim_shutdown();
@@ -247,8 +223,7 @@ static void test_flash_is_read_only_for_partitions( void )
 {
     uint32_t * word;
 
-    /* No backing for flash in this build, so a write must fault at the MPU
-     * (permission), not at the bus. Map a page so the target exists. */
+    /* Map a page, so the write fails on permission only. */
     reset();
     build_two( trespasser );
     ( void ) sim_mem_map( "FLASH", 0x08000000UL, 0x1000U );
@@ -260,8 +235,6 @@ static void test_flash_is_read_only_for_partitions( void )
     expect_denied( word );
     sim_shutdown();
 }
-
-/* ---- the MPU follows the running partition ---- */
 
 static void idle_process( void * arg )
 {
@@ -311,14 +284,12 @@ static void test_mpu_maps_exactly_the_running_partition( void )
         SIM_REQUIRE( ( running == 0 ) || ( running == 1 ) );
         p = ( uint32_t ) running;
 
-        /* The partition slot holds the running partition's domain. */
         SIM_REQUIRE( sim_mpu_region_info( 8U, &base, &size, &access ) );
         SIM_REQUIRE_EQ( base, sys->domain_base[ p ] );
         SIM_REQUIRE_EQ( size, sys->domain_size[ p ] );
         SIM_REQUIRE_EQ( access, 3U ); /* read/write for user and privileged */
 
-        /* Nothing else is mapped above it: a port is kernel memory, so no
-         * region gives any partition a way to its state. */
+        /* No region maps a port. */
         for( region = 9U; region < 16U; region++ )
         {
             SIM_REQUIRE(
@@ -330,6 +301,31 @@ static void test_mpu_maps_exactly_the_running_partition( void )
 
     SIM_EXPECT_EQ( sim_model_violations(), 0U );
     sim_shutdown();
+}
+
+static uint32_t attributes_at( uint32_t base )
+{
+    sim_mpu_reset();
+    SIM_EXPECT_EQ(
+        maxrtos_arch_mpu_configure_region(
+            0U, base, 0x10000U, MAXRTOS_MPU_ACCESS_READ_WRITE, false ),
+        MAXRTOS_OK );
+
+    return sim_mpu_region_attributes( 0U );
+}
+
+static void test_peripheral_regions_are_device_memory( void )
+{
+    /* TEX, S, C, B */
+    uint32_t const normal = 0x03U;
+    uint32_t const device = 0x01U;
+
+    SIM_EXPECT_EQ( attributes_at( 0x08000000UL ), normal ); /* flash */
+    SIM_EXPECT_EQ( attributes_at( 0x24000000UL ), normal ); /* RAM */
+    SIM_EXPECT_EQ( attributes_at( 0x40000000UL ), device );
+    SIM_EXPECT_EQ( attributes_at( 0x58000000UL ), device );
+    SIM_EXPECT_EQ( attributes_at( 0x60000000UL ), normal ); /* external RAM */
+    SIM_EXPECT_EQ( attributes_at( 0xA0000000UL ), device );
 }
 
 static sim_case_t const s_cases[] = {
@@ -353,6 +349,9 @@ static sim_case_t const s_cases[] = {
     SIM_CASE(
         test_flash_is_read_only_for_partitions,
         "Flash is read-only for every partition" ),
+    SIM_CASE(
+        test_peripheral_regions_are_device_memory,
+        "Peripheral regions are Device memory, not cacheable" ),
 };
 
 int main(
