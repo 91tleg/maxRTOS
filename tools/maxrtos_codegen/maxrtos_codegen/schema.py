@@ -196,13 +196,14 @@ def _next_pow2(n: int) -> int:
     return p
 
 
-def _domain_bytes(parts: list["Partition"]) -> int:
-    """Bytes the domains occupy, placed in id order, each size-aligned."""
-    cursor = 0
+def _domain_bytes(parts: list["Partition"], origin: int) -> int:
+    """Bytes from origin to the end of the domains, placed in id order, each
+    at a size-aligned address, as the linker places them."""
+    cursor = origin
     for p in sorted(parts, key=lambda x: x.id):
         cursor = (cursor + p.domain_alignment - 1) // p.domain_alignment * p.domain_alignment
         cursor += p.domain_size
-    return cursor
+    return cursor - origin
 
 
 def _pack_domain(processes: list[Process],
@@ -608,7 +609,7 @@ def load_config(raw: dict) -> RtosConfig:
 
     stack_region_name = partitions[0].stack_region
     for region_name, parts in by_region.items():
-        need = _domain_bytes(parts)
+        need = _domain_bytes(parts, memory[region_name].origin)
         if need > memory[region_name].size:
             raise ConfigError(
                 f"partition domains assigned to memory region {region_name!r} "
@@ -808,7 +809,7 @@ def load_config(raw: dict) -> RtosConfig:
 
     for region_name in by_region:
         region = memory[region_name]
-        stack_bytes = _domain_bytes(by_region[region_name])
+        stack_bytes = _domain_bytes(by_region[region_name], region.origin)
         if stack_bytes > region.size:
             raise ConfigError(
                 f"memory region {region_name!r} needs {stack_bytes} bytes for "
@@ -892,7 +893,8 @@ def load_config(raw: dict) -> RtosConfig:
             )
 
         for region_name, parts in by_region.items():
-            domains_end = memory[region_name].origin + _domain_bytes(parts)
+            origin = memory[region_name].origin
+            domains_end = origin + _domain_bytes(parts, origin)
             if mr.base < domains_end and (mr.base + mr.size) > memory[region_name].origin:
                 raise ConfigError(
                     f"mpu.regions number {mr.number} (0x{mr.base:X}, {mr.size} bytes, "
