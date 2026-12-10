@@ -276,7 +276,7 @@ static void test_contended_lock_blocks_and_unlock_hands_off( void )
     printf( "test_contended_lock_blocks_and_unlock_hands_off: PASS\n" );
 }
 
-static void test_lock_fails_when_nothing_else_can_run( void )
+static void test_lock_blocks_when_nothing_else_can_run( void )
 {
     maxrtos_mutex_id_t m;
     maxrtos_process_id_t a;
@@ -304,13 +304,12 @@ static void test_lock_fails_when_nothing_else_can_run( void )
         assert( next == b );
     }
 
-    /* b wants the mutex a holds, but no READY process could run while
-     * it waits, so it must fail instead of blocking. */
-    assert(
-        lock( m, MAXRTOS_TIMEOUT_INFINITE, b, &next ) == MAXRTOS_ERR_TIMEOUT );
-    assert( state_of( b ) == MAXRTOS_PROCESS_STATE_RUNNING );
+    /* b blocks with nothing else READY. */
+    assert( lock( m, MAXRTOS_TIMEOUT_INFINITE, b, &next ) == MAXRTOS_PENDING );
+    assert( next == MAXRTOS_INVALID_PROCESS_ID );
+    assert( state_of( b ) == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    printf( "test_lock_fails_when_nothing_else_can_run: PASS\n" );
+    printf( "test_lock_blocks_when_nothing_else_can_run: PASS\n" );
 }
 
 /* Owner o (priority 0) holds the mutex. b (priority 5) waits first, c
@@ -711,7 +710,7 @@ int main( void )
     test_other_partition_and_bad_handles_rejected();
     test_try_lock_fails_when_held();
     test_contended_lock_blocks_and_unlock_hands_off();
-    test_lock_fails_when_nothing_else_can_run();
+    test_lock_blocks_when_nothing_else_can_run();
     test_waiters_served_by_priority();
     test_equal_priority_waiters_are_fifo();
     test_timed_lock_expires_and_leaves_wait_list();

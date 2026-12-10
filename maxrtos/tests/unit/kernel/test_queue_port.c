@@ -727,10 +727,8 @@ static void test_infinite_wait_never_expires( void )
     printf( "test_infinite_wait_never_expires: PASS\n" );
 }
 
-/* With no other READY process in the partition the caller cannot be
- * blocked; it gets the same status a non-blocking call would, and its
- * state is untouched. */
-static void test_cannot_block_without_another_ready_process( void )
+/* The caller blocks even with nothing else READY. */
+static void test_blocks_without_another_ready_process( void )
 {
     maxrtos_process_id_t a;
     maxrtos_process_id_t next_id;
@@ -748,26 +746,13 @@ static void test_cannot_block_without_another_ready_process( void )
             MAXRTOS_TIMEOUT_INFINITE,
             &s_table,
             a,
-            &next_id ) == MAXRTOS_ERR_QUEUE_EMPTY );
+            &next_id ) == MAXRTOS_PENDING );
 
-    v = 1U;
-    assert(
-        maxrtos_kernel_queue_port_send(
-            s_port, &v, 4U, 0U, &s_table, a, &next_id ) == MAXRTOS_OK );
-    assert(
-        maxrtos_kernel_queue_port_send(
-            s_port, &v, 4U, 0U, &s_table, a, &next_id ) == MAXRTOS_OK );
+    assert( next_id == MAXRTOS_INVALID_PROCESS_ID );
+    assert( maxrtos_process_get( a )->state == MAXRTOS_PROCESS_STATE_BLOCKED );
+    assert( waiting_receivers( 0U ) == 1U );
 
-    assert(
-        maxrtos_kernel_queue_port_send(
-            s_port, &v, 4U, MAXRTOS_TIMEOUT_INFINITE, &s_table, a, &next_id ) ==
-        MAXRTOS_ERR_QUEUE_FULL );
-
-    assert( maxrtos_process_get( a )->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( waiting_senders( 0U ) == 0U );
-    assert( waiting_receivers( 0U ) == 0U );
-
-    printf( "test_cannot_block_without_another_ready_process: PASS\n" );
+    printf( "test_blocks_without_another_ready_process: PASS\n" );
 }
 
 /* Several blocked receivers are served in arrival order. */
@@ -1210,7 +1195,7 @@ int main( void )
     test_blocked_sender_admitted_when_receiver_frees_slot();
     test_timed_wait_expires_with_timeout();
     test_infinite_wait_never_expires();
-    test_cannot_block_without_another_ready_process();
+    test_blocks_without_another_ready_process();
     test_waiting_receivers_served_in_fifo_order();
     test_only_senders_send_and_only_receivers_receive();
     test_a_refused_call_neither_blocks_nor_wakes();

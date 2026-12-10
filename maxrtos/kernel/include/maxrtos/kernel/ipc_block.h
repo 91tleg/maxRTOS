@@ -18,8 +18,8 @@
 /**
  * @brief Block the running process on waitlist and dispatch a replacement.
  *
- * wake_time is MAXRTOS_TIME_NONE for no timeout. If no other process is READY
- * it returns MAXRTOS_ERR_QUEUE_EMPTY and the caller keeps running.
+ * wake_time is MAXRTOS_TIME_NONE for no timeout. *out_next_id is
+ * MAXRTOS_INVALID_PROCESS_ID if no other process is READY: the CPU idles.
  */
 maxrtos_status_t maxrtos_ipc_block_current(
     maxrtos_partition_table_t * table,

@@ -35,10 +35,9 @@ maxrtos_status_t maxrtos_mutex_create(
  *
  * timeout is in nanoseconds: 0 is a try-lock.
  *
- * @return MAXRTOS_OK if locked. MAXRTOS_PENDING if blocked: run *out_next_id,
- * and the result is delivered on resume. MAXRTOS_ERR_TIMEOUT if the mutex is
- * held and the caller cannot wait: timeout 0, or no other process in its
- * partition is READY.
+ * @return MAXRTOS_OK if locked. MAXRTOS_ERR_TIMEOUT if the mutex is held and
+ * timeout is 0. MAXRTOS_PENDING if blocked: run *out_next_id, or idle if it is
+ * MAXRTOS_INVALID_PROCESS_ID. The result is delivered on resume.
  */
 maxrtos_status_t maxrtos_kernel_mutex_lock(
     maxrtos_mutex_id_t id,

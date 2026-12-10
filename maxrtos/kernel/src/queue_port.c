@@ -1,11 +1,6 @@
 /**
  * @file queue_port.c
- * @brief Implementation of the kernel queuing port interface.
- *
- * Provides bounded FIFO queuing ports and blocking send/receive
- * operations using kernel wait-list and partition scheduling services.
- *
- * This module contains no architecture-specific code.
+ * @brief Kernel implementation of queuing ports.
  */
 
 #include <stdbool.h>
@@ -32,7 +27,6 @@ typedef struct
 
 static maxrtos_queue_port_t s_port_pool[ MAXRTOS_MAX_QUEUE_PORTS ];
 
-/* The partition bits of a mask must name partitions that exist. */
 #define MAXRTOS_PARTITION_MASK_VALID( mask_ )                                  \
     ( ( ( mask_ ) >> MAXRTOS_MAX_PARTITIONS ) == 0U )
 
@@ -54,8 +48,7 @@ void maxrtos_queue_port_pool_init( void )
     }
 }
 
-/* The port, if it exists and the process's partition is in @p mask of it
- * (the sender or the receiver set, or both for a count). */
+/* The port, if the process's partition is in mask. */
 static maxrtos_queue_port_t * maxrtos_queue_port_for_process(
     maxrtos_queue_port_id_t id,
     maxrtos_process_id_t process_id,
@@ -238,9 +231,8 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
                 &port->waiting_receivers, &receiver_id, &receiver_op ) ==
             MAXRTOS_OK )
         {
-            /* A receiver only blocks on an empty queue, so the message
-             * goes straight to it. Copying here keeps FIFO order and
-             * means the receiver needs no second call. */
+            /* A blocked receiver means the queue is empty: give it the message
+             * directly. */
             if( ( receiver_op.kind == MAXRTOS_IPC_OP_QUEUE_RECEIVE ) &&
                 ( receiver_op.payload.queue_receive.buffer_size >=
                   message_size ) )
@@ -254,8 +246,7 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
             }
             else
             {
-                /* Not a usable receiver. Resume it with an error and keep
-                 * the message queued. */
+                /* Resume it with an error and keep the message. */
                 ( void ) maxrtos_ipc_resolve(
                     table, receiver_id, MAXRTOS_ERR_INVALID_STATE );
 
@@ -295,17 +286,6 @@ maxrtos_status_t maxrtos_kernel_queue_port_send(
                 if( status == MAXRTOS_OK )
                 {
                     status = MAXRTOS_PENDING;
-                }
-                else if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                {
-                    /* No other process in the partition to run, so the
-                     * caller cannot be blocked: report the queue state
-                     * as a non-blocking send would. */
-                    status = MAXRTOS_ERR_QUEUE_FULL;
-                }
-                else
-                {
-                    /* Any other status is returned as is. */
                 }
             }
         }
@@ -400,9 +380,7 @@ maxrtos_status_t maxrtos_kernel_queue_port_receive(
                 }
                 else
                 {
-                    /* No other process in the partition to run (or the call
-                     * was rejected): return the status as a non-blocking
-                     * receive would. */
+                    /* The call was rejected: return its status. */
                 }
             }
         }
