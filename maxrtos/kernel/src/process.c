@@ -61,6 +61,7 @@ void maxrtos_process_pool_init( void )
         s_process_pool[ i ].deadline_time = MAXRTOS_TIME_NONE;
         s_process_pool[ i ].periodic_waiting = false;
         s_process_pool[ i ].timed_waiting = false;
+        s_process_pool[ i ].restart_waiting = false;
         s_process_pool[ i ].deadline_misses = 0U;
         s_process_pool[ i ].entry = NULL;
         s_process_pool[ i ].entry_arg = NULL;
@@ -117,6 +118,7 @@ maxrtos_status_t maxrtos_process_create(
                 pcb->deadline_time = MAXRTOS_TIME_NONE;
                 pcb->periodic_waiting = false;
                 pcb->timed_waiting = false;
+                pcb->restart_waiting = false;
                 pcb->deadline_misses = 0U;
                 pcb->entry = entry;
                 pcb->entry_arg = entry_arg;

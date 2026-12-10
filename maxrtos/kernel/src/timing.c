@@ -99,8 +99,27 @@ void maxrtos_process_rearm_timing(
     {
         pcb->periodic_waiting = false;
         pcb->timed_waiting = false;
+        pcb->restart_waiting = false;
         pcb->release_time = now;
         arm_deadline( pcb );
+    }
+}
+
+void maxrtos_process_wait_for_release(
+    maxrtos_process_control_block_t * pcb,
+    maxrtos_time_t now )
+{
+    if( ( pcb != NULL ) && ( pcb->period > 0 ) )
+    {
+        maxrtos_time_t const last_release =
+            now - ( ( now - pcb->release_time ) % pcb->period );
+
+        pcb->periodic_waiting = false;
+        pcb->timed_waiting = false;
+        pcb->restart_waiting = true;
+        pcb->deadline_time = MAXRTOS_TIME_NONE;
+        pcb->wake_time = time_plus( last_release, pcb->period );
+        maxrtos_kernel_timing_note_due( pcb->wake_time );
     }
 }
 
@@ -309,6 +328,24 @@ size_t maxrtos_kernel_release_periodic(
             pcb->timed_waiting = false;
 
             if( maxrtos_ipc_resolve( table, id, MAXRTOS_OK ) == MAXRTOS_OK )
+            {
+                released++;
+            }
+        }
+        else if(
+            ( pcb != NULL ) &&
+            ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
+            ( pcb->restart_waiting == true ) && ( now >= pcb->wake_time ) )
+        {
+            pcb->release_time = pcb->wake_time;
+            pcb->wake_time = MAXRTOS_TIME_NONE;
+            pcb->restart_waiting = false;
+            arm_deadline( pcb );
+
+            /* Not returning from a call, so there is no result to deliver:
+             * it would overwrite the entry argument. */
+            if( maxrtos_partition_ready_process(
+                    table, pcb->partition_id, id ) == MAXRTOS_OK )
             {
                 released++;
             }

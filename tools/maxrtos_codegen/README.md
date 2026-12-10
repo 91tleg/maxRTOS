@@ -106,7 +106,8 @@ overrides it.
 
 - Faults: `memory_access`, `bus_error`, `illegal_instruction`,
   `divide_by_zero`, `deadline_exceeded`.
-- Actions: `restart_process` (default) restarts the faulting process;
+- Actions: `restart_process` (default) restarts the faulting process, a
+  periodic one at its next release;
   `halt_partition` never schedules the partition again, and its slots idle.
 
 ### MPU

@@ -38,8 +38,8 @@
  *     MAXRTOS_ERR_INVALID_ID if faulting_process_id is not a process.
  *
  * @note
- *     A restart leaves the process READY with no wait; the caller initializes
- *     its stack.
+ *     A restart leaves an aperiodic process READY, and a periodic one BLOCKED
+ *     until its next release. The caller initializes its stack.
  *
  * @note
  *     A halt takes the partition's blocked processes off their wait lists, so
