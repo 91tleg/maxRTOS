@@ -27,6 +27,7 @@ maxrtos_status_t maxrtos_sampling_port_write(
 
 maxrtos_status_t maxrtos_sampling_port_read(
     maxrtos_sampling_port_id_t id,
+    /* cppcheck-suppress constParameterPointer ; Written by the kernel. */
     void * out_message,
     size_t buffer_size )
 {

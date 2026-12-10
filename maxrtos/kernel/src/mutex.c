@@ -378,6 +378,7 @@ void maxrtos_kernel_mutex_refresh_priorities(
     }
 }
 
+/* cppcheck-suppress staticFunction ; Also called by tests. */
 maxrtos_process_id_t maxrtos_kernel_mutex_owner( maxrtos_mutex_id_t id )
 {
     maxrtos_mutex_t const * mutex;

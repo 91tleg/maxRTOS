@@ -36,6 +36,7 @@ maxrtos_status_t maxrtos_buffer_send(
 
 maxrtos_status_t maxrtos_buffer_receive(
     maxrtos_buffer_id_t id,
+    /* cppcheck-suppress constParameterPointer ; Written by the kernel. */
     void * out_message,
     size_t buffer_size,
     maxrtos_time_t timeout )
@@ -61,6 +62,7 @@ maxrtos_status_t maxrtos_buffer_receive(
 
 maxrtos_status_t maxrtos_buffer_get_status(
     maxrtos_buffer_id_t id,
+    /* cppcheck-suppress constParameterPointer ; Written by the kernel. */
     maxrtos_buffer_status_t * status )
 {
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;

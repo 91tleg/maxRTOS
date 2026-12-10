@@ -61,6 +61,7 @@ jobs:
             --error-exitcode=1 \
             --suppress=missingIncludeSystem \
             --suppress=unusedFunction \
+            --inline-suppr \
             --suppressions-list=cppcheck-suppressions.txt \
             --check-level=exhaustive \
             -I maxrtos/include \

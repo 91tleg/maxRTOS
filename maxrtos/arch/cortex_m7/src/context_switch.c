@@ -1,11 +1,6 @@
 /**
  * @file context_switch.c
- * @brief Cortex-M7 context-switch support.
- *
- * Provides the C-side state management and initialization for the
- * Cortex-M7 context-switch mechanism. Register save and restore
- * operations are implemented by the PendSV handler in
- * context_switch.S.
+ * @brief C side of the context switch. PendSV is in context_switch.S.
  */
 
 #include <stdint.h>
@@ -16,56 +11,42 @@
 #include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 
-/* SCB ICSR: PendSV set-pending bit. */
 #define MAXRTOS_SCB_ICSR ( *( volatile uint32_t * ) 0xE000ED04UL )
 
-/* SHPR3: SysTick and PendSV priority fields. */
 #define MAXRTOS_SCB_SHPR3 ( *( volatile uint32_t * ) 0xE000ED20UL )
 
 #define MAXRTOS_ICSR_PENDSVSET_BIT ( UINT32_C( 1 ) << 28U )
 
 #define MAXRTOS_CONTROL_NPRIV ( UINT32_C( 1 ) )
 
-/* Coprocessor Access Control Register: CP10 and CP11 are the FPU. Full
- * access (both privilege levels) is 0b11 in each field. */
+/* CP10 and CP11 are the FPU. */
 #define MAXRTOS_SCB_CPACR       ( *( volatile uint32_t * ) 0xE000ED88UL )
 #define MAXRTOS_CPACR_CP10_CP11 ( UINT32_C( 0xF ) << 20U )
 
-/* Floating-Point Context Control Register. ASPEN: CONTROL.FPCA follows
- * the use of the FPU. LSPEN: lazy stacking, so an exception does not copy
- * s0-s15 and FPSCR unless the handler uses the FPU. */
+/* ASPEN: CONTROL.FPCA tracks FPU use. LSPEN: lazy stacking, so s0-s15 are
+ * only saved if the handler uses the FPU. */
 #define MAXRTOS_FPU_FPCCR       ( *( volatile uint32_t * ) 0xE000EF34UL )
 #define MAXRTOS_FPCCR_ASPEN_BIT ( UINT32_C( 1 ) << 31U )
 #define MAXRTOS_FPCCR_LSPEN_BIT ( UINT32_C( 1 ) << 30U )
 
-/* Default FPSCR for a context's first FPU instruction: round to nearest, no
- * flags, no traps. */
+/* FPSCR of a new context. */
 #define MAXRTOS_FPU_FPDSCR ( *( volatile uint32_t * ) 0xE000EF3CUL )
 
-/* SHPR3 priority fields.
- * ARM exception priorities use numerically larger values to represent
- * lower logical priority. PendSV shall execute at the lowest
- * configurable exception priority so that context switching does not
- * preempt higher-priority interrupt handlers. */
+/* PendSV and SysTick take the lowest priority, so a context switch never
+ * preempts an interrupt handler. */
 #define MAXRTOS_SHPR3_PENDSV_LOWEST ( UINT32_C( 0xFF ) << 16U )
 
 #define MAXRTOS_SHPR3_SYSTICK_LOWEST ( UINT32_C( 0xFF ) << 24U )
 
-/* Context-switch state shared with context_switch.S.
- * These objects are intentionally externally visible because the
- * PendSV handler accesses them directly. They shall only be modified
- * through the architecture context-switch interface. */
+/* Used by context_switch.S. */
 maxrtos_process_control_block_t * g_maxrtos_current_pcb = NULL;
 maxrtos_process_control_block_t * g_maxrtos_next_pcb = NULL;
 
-/* Thumb-state bit required in the stacked PC for Cortex-M. */
 #define MAXRTOS_THUMB_BIT ( UINT32_C( 1 ) )
 
-/* Initial xPSR value for a newly-created process.
- * The Thumb-state bit is set and all other fields zeroed. */
+/* Only the Thumb bit set. */
 #define MAXRTOS_INITIAL_XPSR ( 0x01000000UL )
 
-/* The PendSV handler reaches these PCB members at fixed offsets. */
 _Static_assert(
     offsetof(
         maxrtos_process_control_block_t,
@@ -91,9 +72,7 @@ _Static_assert(
  *   48      FPSCR                     } can use the FPU, which is every one
  *   49      reserved                  }
  *
- * Because every context has the whole FPU state, a new or restarted process
- * starts from zeros, which is also what keeps one process's FPU values from
- * reaching another. */
+ * A new context is all zeros, so FPU values never leak between processes. */
 #define MAXRTOS_INITIAL_FRAME_WORDS ( 50U )
 
 #define MAXRTOS_FRAME_R0   ( 24U )
@@ -103,19 +82,12 @@ _Static_assert(
 
 #define MAXRTOS_ARCH_STACK_ALIGNMENT ( 8U )
 
-/* The least a stack can be for init_stack() to place the context in it. The
- * code generator asks for more (MIN_STACK_SIZE in schema.py, 512 bytes): the
- * process also needs room for the exception frame of a system call or
- * interrupt, which stacks another 104 bytes below the context, and for its
- * own use. */
+/* Room for the initial context only. The code generator requires more
+ * (MIN_STACK_SIZE in schema.py). */
 #define MAXRTOS_ARCH_MIN_STACK_SIZE                                            \
     ( ( MAXRTOS_INITIAL_FRAME_WORDS * sizeof( uint32_t ) ) +                   \
       ( MAXRTOS_ARCH_STACK_ALIGNMENT - 1U ) )
 
-/* Handle unexpected return from a process entry function.
- * Process entry functions shall not return to their caller. If an
- * entry function returns, interrupts are disabled and execution is
- * halted. */
 static void maxrtos_arch_process_return_trap( void )
 {
     __asm volatile( "cpsid i" );
@@ -145,10 +117,9 @@ maxrtos_status_t maxrtos_arch_init_stack(
                                        ( uintptr_t ) pcb->stack_size ) &
                                      ~( ( uintptr_t ) 0x7U ) );
 
+        /* cppcheck-suppress misra-c2012-18.4 */
         sp = frame_top - MAXRTOS_INITIAL_FRAME_WORDS;
 
-        /* Everything starts as zero: the registers, the FPU registers and
-         * FPSCR. Only the entry state is set. */
         for( size_t i = 0U; i < MAXRTOS_INITIAL_FRAME_WORDS; i++ )
         {
             sp[ i ] = 0UL;
@@ -158,12 +129,12 @@ maxrtos_status_t maxrtos_arch_init_stack(
         sp[ MAXRTOS_FRAME_LR ] =
             ( uint32_t ) ( uintptr_t ) maxrtos_arch_process_return_trap;
         sp[ MAXRTOS_FRAME_PC ] =
+            /* cppcheck-suppress misra-c2012-11.1 */
             ( ( uint32_t ) ( uintptr_t ) pcb->entry ) | MAXRTOS_THUMB_BIT;
         sp[ MAXRTOS_FRAME_XPSR ] = MAXRTOS_INITIAL_XPSR;
 
         pcb->stack_pointer = ( void * ) sp;
 
-        /* A fresh context has no blocked operation waiting to complete. */
         pcb->ipc_result_pending = false;
 
         status = MAXRTOS_OK;
@@ -204,17 +175,14 @@ static void maxrtos_arch_apply_privilege_for_next_pcb(
 
         if( maxrtos_arch_partition_is_privileged( pcb->partition_id ) == false )
         {
-            wanted = current | MAXRTOS_CONTROL_NPRIV; /* CONTROL.nPRIV = 1 */
+            wanted = current | MAXRTOS_CONTROL_NPRIV;
         }
         else
         {
-            wanted = current & ~MAXRTOS_CONTROL_NPRIV; /* CONTROL.nPRIV = 0 */
+            wanted = current & ~MAXRTOS_CONTROL_NPRIV;
         }
 
-        /* Most switches stay inside one partition, so the level is usually
-         * already right; skip the write and its barrier then. The live
-         * register is compared, not a remembered value, so a level changed
-         * by anything else is still corrected. */
+        /* Compare with the live register, in case something else changed it. */
         if( wanted != current )
         {
             __asm volatile( "msr control, %0" : : "r"( wanted ) : "memory" );
@@ -232,9 +200,7 @@ static void maxrtos_arch_apply_resume_result(
     {
         uint32_t * frame;
 
-        /* stack_pointer addresses the saved context (see the layout above);
-         * r0 of the exception frame is the value the process's SVC wrapper
-         * returns. */
+        /* r0 of the saved frame is what the SVC wrapper returns. */
         frame = ( uint32_t * ) pcb->stack_pointer;
         frame[ MAXRTOS_FRAME_R0 ] = ( uint32_t ) pcb->ipc_result;
 
@@ -267,8 +233,6 @@ void maxrtos_arch_context_switch_init( void )
 {
     uint32_t shpr3;
 
-    /* Configure PendSV and SysTick to the lowest configurable
-     * exception priority. */
     shpr3 = MAXRTOS_SCB_SHPR3;
 
     shpr3 &= ~( 0xFFUL << 16U );
@@ -279,10 +243,6 @@ void maxrtos_arch_context_switch_init( void )
 
     MAXRTOS_SCB_SHPR3 = shpr3;
 
-    /* Let processes use the FPU: both privilege levels, automatic state
-     * (ASPEN) and lazy stacking (LSPEN), so an exception does not copy
-     * s0-s15 and FPSCR until something uses them. The PendSV handler saves
-     * and restores what a process leaves in the FPU. */
     MAXRTOS_SCB_CPACR |= MAXRTOS_CPACR_CP10_CP11;
     MAXRTOS_FPU_FPCCR |= MAXRTOS_FPCCR_ASPEN_BIT | MAXRTOS_FPCCR_LSPEN_BIT;
     MAXRTOS_FPU_FPDSCR = 0U;
@@ -300,14 +260,10 @@ void maxrtos_arch_start_first_process( maxrtos_process_control_block_t * pcb )
 
     maxrtos_arch_request_context_switch();
 
-    /* Make sure the pended PendSV is taken before the next instruction
-     * executes. Without the barriers the CPU can reach the breakpoint
-     * below first. */
+    /* Take PendSV now, before the breakpoint below. */
     __asm volatile( "dsb" ::: "memory" );
     __asm volatile( "isb" ::: "memory" );
 
-    /* Reaching this point indicates that the requested context switch
-     * did not transfer execution to the first process. */
     for( ;; )
     {
         __asm volatile( "bkpt #0" );

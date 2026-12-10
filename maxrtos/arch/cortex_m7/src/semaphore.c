@@ -27,6 +27,7 @@ maxrtos_status_t maxrtos_semaphore_wait(
 
 maxrtos_status_t maxrtos_semaphore_get_status(
     maxrtos_semaphore_id_t id,
+    /* cppcheck-suppress constParameterPointer ; Written by the kernel. */
     maxrtos_semaphore_status_t * status )
 {
     register uint32_t r0 __asm( "r0" ) = ( uint32_t ) id;
