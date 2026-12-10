@@ -37,7 +37,7 @@
 #define EMU_TICK_LIMIT ( 1000UL )
 
 /* The result block: 2 KiB at EMU_RESULTS_BASE, matching the module's MPU
- * region. The HIL build moves it to the board's SRAM. */
+ * region. The on-target build moves it to the board's SRAM. */
 #ifndef EMU_RESULTS_BASE
 #define EMU_RESULTS_BASE ( 0x200C0000UL )
 #endif

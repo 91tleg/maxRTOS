@@ -6,13 +6,13 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/c_standard.cmake)
 enable_testing()
 
 # Instrumentation, opt-in:
-#   -DMAXRTOS_TEST_SANITIZE=undefined   UBSan over everything, including SIL
+#   -DMAXRTOS_TEST_SANITIZE=undefined   UBSan over everything
 #   -DMAXRTOS_TEST_SANITIZE=address     ASan + UBSan over the unit tests only:
-#       the SIL virtual target runs process contexts on caller-provided
+#       the simulator's virtual target runs process contexts on caller-provided
 #       thread stacks, which AddressSanitizer does not support.
 set(MAXRTOS_TEST_SANITIZE "" CACHE STRING "Sanitizer: '', 'undefined' or 'address'")
 
-set(MAXRTOS_BUILD_SIL ON)
+set(MAXRTOS_BUILD_SIM ON)
 
 if(MAXRTOS_TEST_SANITIZE STREQUAL "undefined")
     add_compile_options(-fsanitize=undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g)
@@ -20,12 +20,12 @@ if(MAXRTOS_TEST_SANITIZE STREQUAL "undefined")
 elseif(MAXRTOS_TEST_SANITIZE STREQUAL "address")
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=address,undefined)
-    set(MAXRTOS_BUILD_SIL OFF)
+    set(MAXRTOS_BUILD_SIM OFF)
 elseif(NOT MAXRTOS_TEST_SANITIZE STREQUAL "")
     message(FATAL_ERROR "MAXRTOS_TEST_SANITIZE must be '', 'undefined' or 'address'")
 endif()
 
 add_subdirectory(unit)
-if(MAXRTOS_BUILD_SIL)
-    add_subdirectory(sil)
+if(MAXRTOS_BUILD_SIM)
+    add_subdirectory(sim)
 endif()

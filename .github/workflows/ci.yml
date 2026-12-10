@@ -38,14 +38,14 @@ jobs:
             --test-dir build/tests \
             --output-on-failure
 
-      - name: Upload SIL reports
+      - name: Upload simulator reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sil-reports
-          path: build/tests/sil-reports
+          name: sim-reports
+          path: build/tests/sim-reports
 
-  sil-sanitizers:
+  sim-sanitizers:
     name: Sanitizers
     runs-on: ubuntu-latest
 

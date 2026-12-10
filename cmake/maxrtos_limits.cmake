@@ -17,7 +17,7 @@
 # project, name it so the kernel is compiled after the header exists.
 #
 # A project that builds several modules against one copy of the kernel (the
-# QEMU and HIL test projects) does not call this, runs maxrtos-codegen without
+# QEMU and on-target test projects) does not call this, runs maxrtos-codegen without
 # --emit-limits, and keeps the defaults.
 function(maxrtos_use_generated_limits limits_header)
     if(NOT TARGET maxrtos_kernel)
