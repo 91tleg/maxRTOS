@@ -575,6 +575,28 @@ static void test_set_priority_moves_queued_process( void )
     printf( "test_set_priority_moves_queued_process: PASS\n" );
 }
 
+static void test_set_same_priority_keeps_queue_position( void )
+{
+    maxrtos_partition_table_t table;
+    maxrtos_process_id_t a;
+    maxrtos_process_id_t b;
+    maxrtos_process_id_t out;
+
+    reset_all( &table );
+    a = make_ready_process( 0U, 5U );
+    b = make_ready_process( 0U, 5U );
+    assert( maxrtos_partition_add_process( &table, a ) == MAXRTOS_OK );
+    assert( maxrtos_partition_add_process( &table, b ) == MAXRTOS_OK );
+
+    assert(
+        maxrtos_partition_set_process_priority( &table, a, 5U ) == MAXRTOS_OK );
+
+    assert( maxrtos_partition_dispatch( &table, 0U, &out ) == MAXRTOS_OK );
+    assert( out == a );
+
+    printf( "test_set_same_priority_keeps_queue_position: PASS\n" );
+}
+
 static void test_set_priority_leaves_unqueued_process_unqueued( void )
 {
     maxrtos_partition_table_t table;
@@ -665,6 +687,7 @@ int main( void )
 
     test_set_priority_rejects_bad_args();
     test_set_priority_moves_queued_process();
+    test_set_same_priority_keeps_queue_position();
     test_set_priority_leaves_unqueued_process_unqueued();
     test_set_priority_full_queue_keeps_old_priority();
 
