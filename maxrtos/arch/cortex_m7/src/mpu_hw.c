@@ -55,6 +55,9 @@
 
 static maxrtos_mpu_config_t const * s_config = NULL;
 
+/* The system regions that have been configured, one bit each. */
+static uint32_t s_system_regions = 0U;
+
 /* The partition loaded in the partition region. */
 static uint32_t s_active_partition_id = MAXRTOS_INVALID_PARTITION_ID;
 
@@ -162,13 +165,20 @@ void maxrtos_arch_mpu_init( bool privileged_default_map )
     uint32_t ctrl;
     uint32_t region_number;
 
-    /* Disable anything left over from earlier code. */
-    for( region_number = MAXRTOS_MPU_PARTITION_REGION + 1U;
-         region_number < MAXRTOS_MPU_HW_REGION_COUNT;
+    /* Earlier code, such as a bootloader, may have left the MPU on. */
+    MAXRTOS_PORT_MPU_REG_WRITE( MAXRTOS_MPU_CTRL, 0UL );
+    MAXRTOS_PORT_BARRIER();
+
+    for( region_number = 0U; region_number < MAXRTOS_MPU_HW_REGION_COUNT;
          region_number++ )
     {
-        maxrtos_arch_mpu_disable_region( region_number );
+        if( ( s_system_regions & ( UINT32_C( 1 ) << region_number ) ) == 0U )
+        {
+            maxrtos_arch_mpu_disable_region( region_number );
+        }
     }
+
+    s_active_partition_id = MAXRTOS_INVALID_PARTITION_ID;
 
     ctrl = MAXRTOS_MPU_CTRL_ENABLE_BIT;
 
@@ -265,6 +275,7 @@ maxrtos_status_t maxrtos_arch_mpu_configure_region(
 
         MAXRTOS_PORT_BARRIER();
 
+        s_system_regions |= UINT32_C( 1 ) << region_number;
         status = MAXRTOS_OK;
     }
 

@@ -34,8 +34,8 @@ void maxrtos_arch_mpu_set_config( maxrtos_mpu_config_t const * config );
 /**
  * @brief Initialize the Cortex-M7 MPU.
  *
- * Enables the MPU. Required reserved regions shall be configured before
- * enabling the MPU.
+ * Disables every region not set up with maxrtos_arch_mpu_configure_region(),
+ * then enables the MPU.
  *
  * @param[in] privileged_default_map
  *     Value of MPU_CTRL.PRIVDEFENA.
