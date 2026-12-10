@@ -338,13 +338,17 @@ size_t maxrtos_kernel_check_deadlines(
             ( pcb->state != MAXRTOS_PROCESS_STATE_SUSPENDED ) &&
             ( pcb->deadline_time != MAXRTOS_TIME_NONE ) &&
             ( now >= pcb->deadline_time ) &&
-            ( pcb->partition_id < MAXRTOS_MAX_PARTITIONS ) &&
-            ( table->halted[ pcb->partition_id ] == false ) )
+            ( pcb->partition_id < MAXRTOS_MAX_PARTITIONS ) )
         {
+            /* Disarm even if halted. */
             pcb->deadline_time = MAXRTOS_TIME_NONE;
-            pcb->deadline_misses++;
-            s_pending_misses |= ( UINT32_C( 1 ) << id );
-            misses++;
+
+            if( table->halted[ pcb->partition_id ] == false )
+            {
+                pcb->deadline_misses++;
+                s_pending_misses |= ( UINT32_C( 1 ) << id );
+                misses++;
+            }
         }
     }
 

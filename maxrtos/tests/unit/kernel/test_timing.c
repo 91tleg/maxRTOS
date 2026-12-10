@@ -251,6 +251,24 @@ static void test_misses_are_taken_lowest_id_first_and_skip_excluded( void )
     printf( "test_misses_are_taken_lowest_id_first_and_skip_excluded: PASS\n" );
 }
 
+static void test_a_halted_partitions_deadline_is_disarmed( void )
+{
+    maxrtos_process_id_t p;
+
+    reset();
+    p = add( 0U, 0U );
+    assert( maxrtos_process_set_timing( p, 0U, 3U ) == MAXRTOS_OK );
+    s_table.halted[ 0 ] = true;
+
+    assert( maxrtos_kernel_check_deadlines( &s_table, 3U ) == 0U );
+    maxrtos_kernel_timing_refresh_due();
+
+    assert( maxrtos_process_get( p )->deadline_time == MAXRTOS_TIME_NONE );
+    assert( maxrtos_kernel_timing_is_due( 4U ) == false );
+
+    printf( "test_a_halted_partitions_deadline_is_disarmed: PASS\n" );
+}
+
 static void test_periodic_wait_blocks_until_the_next_release( void )
 {
     maxrtos_process_id_t p;
@@ -857,6 +875,7 @@ int main( void )
     test_deadline_miss_is_detected_exactly_at_the_deadline();
     test_a_starved_process_still_misses_its_deadline();
     test_misses_are_taken_lowest_id_first_and_skip_excluded();
+    test_a_halted_partitions_deadline_is_disarmed();
     test_periodic_wait_blocks_until_the_next_release();
     test_a_lone_periodic_process_blocks_and_the_partition_idles();
     test_periodic_wait_after_an_overrun_returns_at_once();

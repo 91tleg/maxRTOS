@@ -1,12 +1,8 @@
 /**
  * @file timing.h
- * @brief Periodic release and deadline supervision (ARINC 653 PERIOD and
- *        TIME_CAPACITY).
+ * @brief Periodic release and deadline supervision.
  *
- * The time capacity is a wall-clock deadline from each release, not a CPU
- * budget, met by calling maxrtos_periodic_wait(). The kernel records a miss and
- * the architecture layer raises MAXRTOS_FAULT_DEADLINE_EXCEEDED to the health
- * monitor.
+ * The time capacity is a deadline from each release, not a CPU budget.
  */
 
 #ifndef MAXRTOS_KERNEL_TIMING_H
@@ -65,10 +61,7 @@ size_t maxrtos_kernel_release_periodic(
     maxrtos_partition_table_t * table,
     maxrtos_time_t now );
 
-/**
- * @brief Record and disarm missed deadlines, skipping suspended processes
- *        and halted partitions. Returns how many.
- */
+/** @brief Record and disarm missed deadlines. Returns how many. */
 size_t maxrtos_kernel_check_deadlines(
     maxrtos_partition_table_t const * table,
     maxrtos_time_t now );
