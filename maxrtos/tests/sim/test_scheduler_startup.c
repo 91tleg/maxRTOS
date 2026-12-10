@@ -10,6 +10,7 @@
  *   partition, and that partition's memory is mapped before
  *   any of its code executes.
  * - Starting with no runnable process stops safely and says why.
+ * - A first slot with nothing to run idles until the next one.
  */
 
 #include "sim_system.h"
@@ -182,6 +183,24 @@ static void test_tick_before_start_is_ignored( void )
     sim_shutdown();
 }
 
+static void test_an_empty_first_slot_idles( void )
+{
+    sim_system_spec_t spec;
+
+    reset_counters();
+    sim_spec_two_partitions( &spec, runner_0, runner_2 );
+    spec.partition[ 0 ].process_count = 0U;
+    sim_build( &spec );
+
+    SIM_REQUIRE( sim_start( 20U ) );
+
+    SIM_EXPECT( !sim_halted() );
+    SIM_EXPECT( s_ran[ 2 ] > 0U );
+    SIM_EXPECT_EQ( sim_partition_at_tick( 5U ), 1 );
+    SIM_EXPECT_EQ( sim_model_violations(), 0U );
+    sim_shutdown();
+}
+
 static void test_start_without_runnable_processes_stops_safely( void )
 {
     sim_system_spec_t spec;
@@ -214,6 +233,9 @@ static sim_case_t const s_cases[] = {
     SIM_CASE(
         test_tick_before_start_is_ignored,
         "A tick before the scheduler starts is ignored" ),
+    SIM_CASE(
+        test_an_empty_first_slot_idles,
+        "A first slot with nothing to run idles" ),
     SIM_CASE(
         test_start_without_runnable_processes_stops_safely,
         "No runnable process: safe stop with a reason" ),
