@@ -90,8 +90,6 @@ _Static_assert(
 
 static void maxrtos_arch_process_return_trap( void )
 {
-    __asm volatile( "cpsid i" );
-
     for( ;; )
     {
         __asm volatile( "bkpt #0" );

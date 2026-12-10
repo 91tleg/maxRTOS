@@ -12,8 +12,11 @@
 #include <stdint.h>
 
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
+#include "maxrtos/arch/cortex_m7/context_switch.h"
+#include "maxrtos/arch/cortex_m7/idle.h"
 
 /* System Control Block configuration and fault-status registers. */
+#define MAXRTOS_SCB_ICSR  ( *( volatile uint32_t * ) 0xE000ED04UL )
 #define MAXRTOS_SCB_CCR   ( *( volatile uint32_t * ) 0xE000ED14UL )
 #define MAXRTOS_SCB_SHCSR ( *( volatile uint32_t * ) 0xE000ED24UL )
 #define MAXRTOS_SCB_CFSR  ( *( volatile uint32_t * ) 0xE000ED28UL )
@@ -40,6 +43,11 @@
  * e.g. inside an SVC handler). CFSR then identifies the original cause.
  * HFSR.VECTTBL: vector table read failed; not attributable to a process. */
 #define MAXRTOS_HFSR_FORCED_BIT ( 1UL << 30U )
+
+#define MAXRTOS_HFSR_VECTTBL_BIT ( 1UL << 1U )
+
+/* ICSR.RETTOBASE: no other exception was interrupted. */
+#define MAXRTOS_ICSR_RETTOBASE_BIT ( 1UL << 11U )
 
 /* CFSR.UFSR.DIVBYZERO: indicates that an integer divide-by-zero
  * operation caused the UsageFault exception. */
@@ -165,16 +173,19 @@ static bool maxrtos_arch_classify_hard_fault(
     return attributable;
 }
 
+/* True if the exception interrupted a process, not the kernel or a handler. */
+static bool maxrtos_arch_interrupted_a_process( void )
+{
+    maxrtos_process_control_block_t const * const pcb =
+        maxrtos_arch_get_current_pcb();
+
+    return ( pcb != NULL ) && ( pcb != maxrtos_arch_idle_pcb() ) &&
+           ( ( MAXRTOS_SCB_ICSR & MAXRTOS_ICSR_RETTOBASE_BIT ) != 0U );
+}
+
 /*
- * HardFault: recover an escalated configurable fault, otherwise stop.
- *
- * When HFSR.FORCED is set, CFSR names the original MemManage, BusFault
- * or UsageFault and the same recovery path applies, charged to the
- * current process. Any other cause (vector table read error, debug
- * event, or FORCED with no CFSR cause) cannot be attributed to a
- * process and is not recoverable: the handler spins so a debugger sees
- * the state in g_maxrtos_arch_last_fault. Continuing would resume the
- * faulting instruction forever or run on corrupt state.
+ * HardFault: recover an escalated configurable fault, or a BKPT in a process.
+ * Anything else cannot be blamed on a process and is fatal.
  */
 void HardFault_Handler( void )
 {
@@ -194,6 +205,15 @@ void HardFault_Handler( void )
         MAXRTOS_SCB_HFSR = MAXRTOS_HFSR_FORCED_BIT;
 
         maxrtos_arch_handle_fault( fault_type );
+    }
+    else if(
+        ( ( hfsr & MAXRTOS_HFSR_VECTTBL_BIT ) == 0U ) &&
+        maxrtos_arch_interrupted_a_process() )
+    {
+        /* A BKPT, such as the one a process returns to. */
+        MAXRTOS_SCB_HFSR = hfsr;
+
+        maxrtos_arch_handle_fault( MAXRTOS_FAULT_ILLEGAL_INSTRUCTION );
     }
     else
     {

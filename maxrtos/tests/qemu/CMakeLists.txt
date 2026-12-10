@@ -119,6 +119,7 @@ add_emu_test(partition_data      test_partition_data.c      module_data.json)
 add_emu_test(priority            test_priority.c            module_priority.json)
 add_emu_test(svc_stack           test_svc_stack.c           module.json)
 add_emu_test(svc_number          test_svc_number.c          module.json)
+add_emu_test(process_trap        test_process_trap.c        module.json)
 
 # FPU instructions, with the soft-float calling convention the kernel uses.
 # Not through link-time optimization: the LTO link step builds every unit with
