@@ -148,8 +148,6 @@ static void process_application_entry( void * arg )
                 IPC_RECEIVE_TIMEOUT ) == MAXRTOS_OK )
         {
         }
-
-        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 
