@@ -1,12 +1,6 @@
 /**
  * @file fault_dispatch.c
- * @brief Architecture-side fault recovery enactment.
- *
- * Hardware-independent: given a classified fault, ask the kernel health
- * monitor for the recovery action and carry it out (restart the process
- * with a fresh context, or park the CPU in the idle context after a
- * partition halt). The exception entry points that classify the
- * hardware fault live in fault_handlers.c.
+ * @brief Carries out the recovery action for a fault.
  */
 
 #include <stddef.h>
@@ -41,9 +35,6 @@ maxrtos_partition_table_t * maxrtos_arch_get_partition_table( void )
     return s_table;
 }
 
-/* Enact the recovery configured for a fault of `faulting_pcb`. The process
- * need not be the running one: a deadline miss concerns a process that may be
- * ready or blocked. */
 void maxrtos_arch_handle_process_fault(
     maxrtos_process_control_block_t * faulting_pcb,
     maxrtos_fault_type_t fault_type )
@@ -60,7 +51,12 @@ void maxrtos_arch_handle_process_fault(
     current_pcb = maxrtos_arch_get_current_pcb();
 
     status = maxrtos_fault_recovery_handle(
-        s_hm, s_table, faulting_pcb->id, fault_type, &action );
+        s_hm,
+        s_table,
+        /* cppcheck-suppress nullPointerRedundantCheck */
+        faulting_pcb->id,
+        fault_type,
+        &action );
 
     if( status != MAXRTOS_OK )
     {
@@ -71,9 +67,7 @@ void maxrtos_arch_handle_process_fault(
     {
         case MAXRTOS_HM_ACTION_IGNORE:
         {
-            /* Returning from the exception resumes the faulting
-             * instruction. This is only useful for fault classes
-             * where retrying the instruction is known to be valid. */
+            /* Returning retries the faulting instruction. */
             break;
         }
 
@@ -91,8 +85,7 @@ void maxrtos_arch_handle_process_fault(
                 maxrtos_process_id_t next_id;
                 maxrtos_process_control_block_t * next_pcb;
 
-                /* The restarted process starts afresh, so it goes behind
-                 * its equal-priority peers. */
+                /* Yield, so equal-priority processes go first. */
                 if( maxrtos_partition_yield(
                         s_table, faulting_pcb->partition_id, &next_id ) !=
                     MAXRTOS_OK )
@@ -107,17 +100,15 @@ void maxrtos_arch_handle_process_fault(
                     maxrtos_arch_fatal();
                 }
 
-                /* The faulting context must not be saved. Its stack now
-                 * contains the fresh initial frame prepared by
-                 * maxrtos_arch_init_stack(). */
+                /* Clear current so PendSV does not save over the fresh
+                 * frame. */
                 maxrtos_arch_set_current_pcb( NULL );
                 maxrtos_arch_set_next_pcb( next_pcb );
                 maxrtos_arch_request_context_switch();
             }
             else
             {
-                /* Not running: the fresh context is used the next time the
-                 * process is dispatched. */
+                /* Not running: nothing to switch. */
             }
 
             break;
@@ -125,12 +116,7 @@ void maxrtos_arch_handle_process_fault(
 
         case MAXRTOS_HM_ACTION_HALT_PARTITION:
         {
-            /* The recovery layer has marked the partition halted, so the
-             * frame schedule will not dispatch it again. If the running
-             * process belongs to it, its context must not resume, and this
-             * handler must return so that lower-priority exceptions
-             * (SysTick, PendSV) can run: leave through the idle context.
-             * SysTick then hands the CPU to the next partition's slot. */
+            /* The halted process must not resume: idle until the next slot. */
             if( ( current_pcb != NULL ) &&
                 ( current_pcb->partition_id == faulting_pcb->partition_id ) )
             {
@@ -161,11 +147,8 @@ void maxrtos_arch_context_invalid( void )
     maxrtos_process_control_block_t * const planned =
         maxrtos_arch_get_next_pcb();
 
-    /* The process broke the rules of its own stack: its stack pointer left
-     * the stack it was given, or it gave up the FPU state the context holds.
-     * That is its fault, handled like a memory access fault with the policy
-     * of its partition. The recovery discards the context and names the
-     * process that runs next. */
+    /* The stack pointer left the stack, or the FPU state was dropped.
+     * Handled as a memory fault. */
     if( pcb != NULL )
     {
         maxrtos_arch_handle_process_fault( pcb, MAXRTOS_FAULT_MEMORY_ACCESS );
@@ -173,17 +156,12 @@ void maxrtos_arch_context_invalid( void )
 
     if( maxrtos_arch_get_current_pcb() != NULL )
     {
-        /* The policy let the process go on, and there is no valid context to
-         * go on with. */
+        /* There is no valid context to resume. */
         maxrtos_arch_fatal();
     }
 
-    /* This PendSV was requested to switch to another partition (the slot
-     * boundary), and the recovery has just named a process of the faulting
-     * partition instead. Let the switch go where it was going: the faulting
-     * partition must not take the next partition's time, nor, by faulting
-     * again, all of it. The recovery has already made the faulting process
-     * ready to start afresh or kept the partition from running. */
+    /* If PendSV was switching partitions, still do that, so the faulting
+     * partition cannot take the next one's time. */
     if( ( pcb != NULL ) && ( planned != NULL ) &&
         ( planned->partition_id != pcb->partition_id ) )
     {

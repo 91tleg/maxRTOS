@@ -1,9 +1,6 @@
 /**
  * @file tick.c
- * @brief Implementation of the kernel tick-to-dispatch interface.
- *
- * The kernel owns the authoritative system time. Each call to
- * maxrtos_kernel_on_tick() advances it by one tick period.
+ * @brief Kernel time and the work done on each tick.
  */
 
 #include <stdint.h>
@@ -20,10 +17,9 @@ static maxrtos_time_t s_now = 0;
 
 static uint32_t s_tick_period_ns = 0U;
 
-/* Position in the major frame. Avoids a 64-bit modulo on every tick. */
+/* Position in the major frame. Avoids a 64-bit modulo every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
 
-/* Return the partition at the current frame position, then advance it. */
 static maxrtos_status_t take_frame_position(
     maxrtos_frame_schedule_t const * sched,
     maxrtos_partition_id_t * out_partition_id )
@@ -71,17 +67,14 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     status = take_frame_position( sched, &active_partition_id );
     s_now += ( maxrtos_time_t ) s_tick_period_ns;
 
-    /* The scans below walk the whole process pool, so they run only when a
-     * timeout, release or deadline can actually be due. */
+    /* These scan every process, so only run when something is due. */
     if( maxrtos_kernel_timing_is_due( s_now ) )
     {
-        /* Resume processes whose timed IPC wait has expired before choosing
-         * what to run, so a timed-out process can run in its own slot. */
+        /* Before dispatch, so a timed-out process can run in this slot. */
         ( void ) maxrtos_ipc_expire_timeouts( table, s_now );
 
-        /* Periodic releases first, so a process released at this tick is
-         * judged against its new deadline; then record any deadline that
-         * has passed. */
+        /* Releases first, so a released process is judged against its new
+         * deadline. */
         ( void ) maxrtos_kernel_release_periodic( table, s_now );
         ( void ) maxrtos_kernel_check_deadlines( table, s_now );
 
@@ -150,11 +143,12 @@ void maxrtos_kernel_tick_reset( void )
     maxrtos_kernel_time_set( 0 );
 }
 
+/* cppcheck-suppress staticFunction ; Also called by tests. */
 void maxrtos_kernel_time_set( maxrtos_time_t now )
 {
     s_now = now;
     s_frame_tick = 0U;
 
-    /* The due bound was in the old timeline: scan on the next tick. */
+    /* The due time belongs to the old clock. */
     maxrtos_kernel_timing_note_due( 0 );
 }

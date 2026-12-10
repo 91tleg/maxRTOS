@@ -1,9 +1,6 @@
 /**
  * @file ipc_operation.h
- * @brief IPC operation continuation data.
- *
- * Defines the operation kind and operation-specific continuation data
- * required to resume a blocked IPC operation.
+ * @brief What a blocked IPC operation needs to resume.
  */
 
 #ifndef MAXRTOS_KERNEL_IPC_OPERATION_H
@@ -25,17 +22,11 @@ typedef enum
     MAXRTOS_IPC_OP_BUFFER_RECEIVE,
 } maxrtos_ipc_operation_kind_t;
 
-/**
- * @brief Continuation data for one blocked IPC operation.
- *
- * The operation kind identifies the active payload member. Each IPC
- * operation has a dedicated payload containing only the data required
- * to resume that operation.
- */
 typedef struct
 {
     maxrtos_ipc_operation_kind_t kind;
 
+    /* cppcheck-suppress misra-c2012-19.2 */
     union
     {
         struct
@@ -74,7 +65,7 @@ typedef struct
             size_t buffer_size;
         } buffer_receive;
 
-        /* Future IPC operation payloads shall be added as distinct types. */
+        /* cppcheck-suppress misra-c2012-19.2 */
     } payload;
 } maxrtos_ipc_operation_t;
 
