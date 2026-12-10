@@ -1,11 +1,6 @@
 /**
  * @file mutex.c
  * @brief Kernel implementation of intra-partition mutexes.
- *
- * Owns the mutex pool, ownership hand-off, waiter selection and
- * priority inheritance.
- * Blocking, timeouts and resumption go through the shared IPC block
- * services; a context switch is left to the architecture layer.
  */
 
 #include <stdbool.h>
@@ -28,8 +23,7 @@ typedef struct
     maxrtos_waitlist_t waiters;
 } maxrtos_mutex_t;
 
-/* "No extra claim" for maxrtos_mutex_refresh_chain(): numerically larger
- * than any real priority, so it never wins the minimum. */
+/* Lower than any real priority. */
 #define MAXRTOS_MUTEX_NO_CLAIM ( ( uint8_t ) 0xFFU )
 
 static maxrtos_mutex_t s_mutex_pool[ MAXRTOS_MAX_MUTEXES ];
@@ -95,10 +89,8 @@ maxrtos_status_t maxrtos_mutex_create(
     return status;
 }
 
-/* The priority a process has to run at: its configured one, raised to that
- * of the most urgent process waiting on any mutex it owns, and to claim.
- * Waiters are compared by their effective priority, which is what carries
- * an inherited priority along a chain of blocked owners. */
+/* The most urgent of: the process's own priority, claim, and every waiter on a
+ * mutex it owns. */
 static uint8_t maxrtos_mutex_wanted_priority(
     maxrtos_process_id_t id,
     maxrtos_process_control_block_t const * pcb,
@@ -143,14 +135,9 @@ static uint8_t maxrtos_mutex_wanted_priority(
     return wanted;
 }
 
-/* Re-derive the effective priority of a mutex owner, then of whoever that
- * owner is itself blocked on, and so on down the chain. claim is an extra
- * priority the first owner must be at least as urgent as: the process that
- * is about to wait on it and is not on the wait list yet.
- *
- * Raising and lowering are the same operation, so this serves lock (raise),
- * unlock, timeout and restart (lower). The walk is bounded by the number of
- * mutexes so a deadlock cycle cannot loop. */
+/* Update an owner's priority, then that of whoever it is blocked on, and so
+ * on. claim is the priority of a waiter not yet on the list. The hop limit
+ * stops a deadlock cycle from looping. */
 static maxrtos_status_t maxrtos_mutex_refresh_chain(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t owner,
@@ -199,7 +186,6 @@ static maxrtos_status_t maxrtos_mutex_refresh_chain(
     return status;
 }
 
-/* Give a released mutex to its best waiter, or leave it unlocked. */
 static maxrtos_status_t maxrtos_mutex_hand_off(
     maxrtos_mutex_t * mutex,
     maxrtos_partition_table_t * table )
@@ -225,11 +211,8 @@ static maxrtos_status_t maxrtos_mutex_hand_off(
         }
     }
 
-    /* The old owner no longer inherits from this mutex's waiters. It keeps
-     * whatever its other mutexes still demand. The new owner needs no
-     * adjustment: it was the most urgent waiter, so nobody left behind is
-     * more urgent than it already is. Failing to lower a priority only
-     * leaves it too high until the next refresh, so it is not an error. */
+    /* Drop what the old owner inherited from this mutex. The new owner was the
+     * most urgent waiter, so it needs no change. */
     ( void ) maxrtos_mutex_refresh_chain(
         table, previous_owner, MAXRTOS_MUTEX_NO_CLAIM );
 
@@ -283,11 +266,8 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
 
             if( status == MAXRTOS_OK )
             {
-                /* Priority inheritance: the owner has to run at least as
-                 * urgently as the caller from now on, or a process of
-                 * in-between priority could keep it off the CPU for as
-                 * long as it likes while the caller waits. Done before
-                 * blocking, so a failure leaves the caller running. */
+                /* Raise the owner before blocking, so that a failure leaves
+                 * the caller running. */
                 status = maxrtos_mutex_refresh_chain(
                     table, mutex->owner, pcb->priority );
             }
@@ -311,22 +291,11 @@ maxrtos_status_t maxrtos_kernel_mutex_lock(
                 {
                     status = MAXRTOS_PENDING;
                 }
-                else if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                {
-                    /* Nothing else to run while waiting: report it as
-                     * a try-lock that failed. */
-                    status = MAXRTOS_ERR_TIMEOUT;
-                }
-                else
-                {
-                    /* Any other status is returned as is. */
-                }
             }
 
             if( status != MAXRTOS_PENDING )
             {
-                /* The caller is not waiting after all: take back what
-                 * was raised for it. */
+                /* Not waiting after all: undo the raise. */
                 ( void ) maxrtos_mutex_refresh_chain(
                     table, mutex->owner, MAXRTOS_MUTEX_NO_CLAIM );
             }

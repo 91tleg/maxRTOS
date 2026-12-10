@@ -1,16 +1,6 @@
 /**
  * @file partition.c
- * @brief Implementation of partition scheduling and dispatch services.
- *
- * Provides initialization and management of the partition table,
- * per-partition scheduler contexts, current-process state, and
- * partition dispatch operations.
- *
- * Each partition has an independent scheduler context. Processes are
- * associated with the scheduler context identified by their partition
- * ID. Dispatch operations select the next process within the
- * specified partition and update the corresponding current-process
- * identifier.
+ * @brief Partition scheduling and dispatch.
  */
 
 #include <stdbool.h>
@@ -188,6 +178,14 @@ maxrtos_status_t maxrtos_partition_block_and_dispatch(
                 blocking_id,
                 out_next_id );
 
+            if( status == MAXRTOS_ERR_QUEUE_EMPTY )
+            {
+                /* Nothing else to run: block anyway and let the CPU idle. */
+                status = maxrtos_process_set_state(
+                    blocking_id, MAXRTOS_PROCESS_STATE_BLOCKED );
+                *out_next_id = MAXRTOS_INVALID_PROCESS_ID;
+            }
+
             if( status == MAXRTOS_OK )
             {
                 table->current_id[ partition_id ] = *out_next_id;
@@ -230,9 +228,7 @@ maxrtos_status_t maxrtos_partition_set_process_priority(
             ctx = &table->scheduler_ctx[ pcb->partition_id ];
             old_priority = pcb->priority;
 
-            /* A READY process is not necessarily queued (one that was
-             * created but never registered is not), so the removal
-             * result says whether it has to be put back. */
+            /* A READY process may not be queued yet. */
             queued =
                 ( pcb->state == MAXRTOS_PROCESS_STATE_READY ) &&
                 ( maxrtos_scheduler_remove_process( ctx, id ) == MAXRTOS_OK );

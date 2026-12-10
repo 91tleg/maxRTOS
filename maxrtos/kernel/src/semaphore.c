@@ -1,10 +1,6 @@
 /**
  * @file semaphore.c
  * @brief Kernel implementation of intra-partition counting semaphores.
- *
- * Owns the semaphore pool, the count and the hand-off of units to
- * waiters. Blocking, timeouts and resumption go through the shared IPC
- * services; a context switch is left to the architecture layer.
  */
 
 #include <stdbool.h>
@@ -58,7 +54,6 @@ static maxrtos_semaphore_t * maxrtos_semaphore_get( maxrtos_semaphore_id_t id )
     return semaphore;
 }
 
-/* The semaphore, if it exists and belongs to the caller's partition. */
 static maxrtos_semaphore_t * maxrtos_semaphore_for_process(
     maxrtos_semaphore_id_t id,
     maxrtos_process_id_t process_id )
@@ -173,16 +168,6 @@ maxrtos_status_t maxrtos_kernel_semaphore_wait(
                 {
                     status = MAXRTOS_PENDING;
                 }
-                else if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                {
-                    /* Nothing else to run while waiting: report it as a
-                     * poll that found no unit. */
-                    status = MAXRTOS_ERR_TIMEOUT;
-                }
-                else
-                {
-                    /* Any other status is returned as is. */
-                }
             }
         }
     }
@@ -230,8 +215,8 @@ maxrtos_status_t maxrtos_kernel_semaphore_signal(
 
             if( status == MAXRTOS_OK )
             {
-                /* The unit goes straight to the waiter; the count stays
-                 * at zero. If it cannot be made READY, keep the unit. */
+                /* The unit goes straight to the waiter, unless it cannot be
+                 * made READY. */
                 status = maxrtos_ipc_resolve( table, waiter, MAXRTOS_OK );
 
                 if( status != MAXRTOS_OK )

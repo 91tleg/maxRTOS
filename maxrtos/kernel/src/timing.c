@@ -1,6 +1,6 @@
 /**
  * @file timing.c
- * @brief Periodic release and deadline supervision. See timing.h.
+ * @brief Periodic release and deadline supervision.
  */
 
 #include <stdint.h>
@@ -189,12 +189,11 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
             now = maxrtos_kernel_time_now();
             next_release = time_plus( pcb->release_time, pcb->period );
 
-            /* The release is complete: its deadline is met. */
             pcb->deadline_time = MAXRTOS_TIME_NONE;
 
             if( now >= next_release )
             {
-                /* Overrun: the next release is already due. */
+                /* Overrun. */
                 pcb->release_time = next_release;
                 arm_deadline( pcb );
                 status = MAXRTOS_OK;
@@ -203,17 +202,6 @@ maxrtos_status_t maxrtos_kernel_periodic_wait(
             {
                 status = maxrtos_partition_block_and_dispatch(
                     table, pcb->partition_id, id, out_next_id );
-
-                if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                {
-                    /* Nothing else to run in this partition: block anyway
-                     * and let the CPU idle until the release. */
-                    status = maxrtos_process_set_state(
-                        id, MAXRTOS_PROCESS_STATE_BLOCKED );
-                    table->current_id[ pcb->partition_id ] =
-                        MAXRTOS_INVALID_PROCESS_ID;
-                    *out_next_id = MAXRTOS_INVALID_PROCESS_ID;
-                }
 
                 if( status == MAXRTOS_OK )
                 {
@@ -271,17 +259,6 @@ maxrtos_status_t maxrtos_kernel_timed_wait(
             {
                 status = maxrtos_partition_block_and_dispatch(
                     table, pcb->partition_id, id, out_next_id );
-
-                if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                {
-                    /* Nothing else to run in this partition: block anyway
-                     * and let the CPU idle until the wake-up. */
-                    status = maxrtos_process_set_state(
-                        id, MAXRTOS_PROCESS_STATE_BLOCKED );
-                    table->current_id[ pcb->partition_id ] =
-                        MAXRTOS_INVALID_PROCESS_ID;
-                    *out_next_id = MAXRTOS_INVALID_PROCESS_ID;
-                }
 
                 if( status == MAXRTOS_OK )
                 {

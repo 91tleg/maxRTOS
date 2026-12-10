@@ -1,6 +1,6 @@
 /**
  * @file test_buffer.c
- * @brief Unit tests for the kernel intra-partition ARINC 653 buffer.
+ * @brief Unit tests for the kernel intra-partition buffer.
  */
 
 #include <assert.h>
@@ -368,12 +368,8 @@ static void test_blocked_sender_admitted_when_receiver_frees_slot( void )
     printf( "test_blocked_sender_admitted_when_receiver_frees_slot: PASS\n" );
 }
 
-/* With MAXRTOS_QUEUING_FIFO, waiters are released in arrival order
- * regardless of priority. o (priority 0) fills the buffer.
- * high_prio_second (priority 2) is parked on an unrelated wait list so
- * low_prio_first (priority 9) reaches the buffer first despite its lower
- * priority; high_prio_second then queues behind it. FIFO must still pick
- * low_prio_first. */
+/* FIFO releases waiters in arrival order: low_prio_first blocks first, so it
+ * goes first. */
 static void test_fifo_discipline_ignores_priority( void )
 {
     maxrtos_buffer_id_t buf;
@@ -462,9 +458,7 @@ static void test_fifo_discipline_ignores_priority( void )
     printf( "test_fifo_discipline_ignores_priority: PASS\n" );
 }
 
-/* Same arrival order as above (low_prio_first first, high_prio_second
- * second), but with MAXRTOS_QUEUING_PRIORITY: the highest-priority waiter
- * must be released first regardless of arrival order. */
+/* Same order, but PRIORITY releases the highest priority first. */
 static void test_priority_discipline_serves_by_priority_then_fifo( void )
 {
     maxrtos_buffer_id_t buf;
@@ -548,7 +542,7 @@ static void test_priority_discipline_serves_by_priority_then_fifo( void )
     printf( "test_priority_discipline_serves_by_priority_then_fifo: PASS\n" );
 }
 
-static void test_cannot_block_without_another_ready_process( void )
+static void test_blocks_without_another_ready_process( void )
 {
     maxrtos_buffer_id_t buf;
     maxrtos_process_id_t a;
@@ -566,17 +560,11 @@ static void test_cannot_block_without_another_ready_process( void )
     assert(
         receive_on(
             buf, &v, sizeof( v ), MAXRTOS_TIMEOUT_INFINITE, a, &next ) ==
-        MAXRTOS_ERR_QUEUE_EMPTY );
+        MAXRTOS_PENDING );
+    assert( next == MAXRTOS_INVALID_PROCESS_ID );
+    assert( state_of( a ) == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    v = 1U;
-    assert( send_on( buf, &v, sizeof( v ), 0U, a, &next ) == MAXRTOS_OK );
-    assert(
-        send_on( buf, &v, sizeof( v ), MAXRTOS_TIMEOUT_INFINITE, a, &next ) ==
-        MAXRTOS_ERR_QUEUE_FULL );
-
-    assert( state_of( a ) == MAXRTOS_PROCESS_STATE_RUNNING );
-
-    printf( "test_cannot_block_without_another_ready_process: PASS\n" );
+    printf( "test_blocks_without_another_ready_process: PASS\n" );
 }
 
 static void test_timed_receive_expires_and_leaves_wait_list( void )
@@ -683,7 +671,7 @@ int main( void )
     test_blocked_sender_admitted_when_receiver_frees_slot();
     test_fifo_discipline_ignores_priority();
     test_priority_discipline_serves_by_priority_then_fifo();
-    test_cannot_block_without_another_ready_process();
+    test_blocks_without_another_ready_process();
     test_timed_receive_expires_and_leaves_wait_list();
     test_get_status_reports_configuration_fill_and_waiters();
 

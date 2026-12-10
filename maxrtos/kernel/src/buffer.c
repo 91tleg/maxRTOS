@@ -1,10 +1,6 @@
 /**
  * @file buffer.c
- * @brief Kernel implementation of intra-partition ARINC 653 buffers.
- *
- * Owns the buffer pool and its FIFO storage. Blocking, timeouts and
- * resumption go through the shared IPC block services; a context switch
- * is left to the architecture layer.
+ * @brief Kernel implementation of intra-partition buffers.
  */
 
 #include <stdbool.h>
@@ -36,8 +32,6 @@ typedef struct
 
 static maxrtos_buffer_t s_buffer_pool[ MAXRTOS_MAX_BUFFERS ];
 
-/* Release one waiter per the buffer's queuing discipline, with its IPC
- * operation. */
 static maxrtos_status_t maxrtos_buffer_wake_one(
     maxrtos_waitlist_t * waitlist,
     maxrtos_queuing_discipline_t discipline,
@@ -78,7 +72,6 @@ static maxrtos_buffer_t * maxrtos_buffer_get( maxrtos_buffer_id_t id )
     return buffer;
 }
 
-/* The buffer, if it exists and belongs to the caller's partition. */
 static maxrtos_buffer_t * maxrtos_buffer_for_process(
     maxrtos_buffer_id_t id,
     maxrtos_process_id_t process_id )
@@ -188,9 +181,8 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
                     &receiver_id,
                     &receiver_op ) == MAXRTOS_OK )
             {
-                /* A receiver only blocks on an empty buffer, so the
-                 * message goes straight to it. Copying here keeps FIFO
-                 * order and means the receiver needs no second call. */
+                /* A blocked receiver means the buffer is empty: give it the
+                 * message directly. */
                 if( ( receiver_op.kind == MAXRTOS_IPC_OP_BUFFER_RECEIVE ) &&
                     ( receiver_op.payload.buffer_receive.buffer_size >=
                       message_size ) )
@@ -205,8 +197,7 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
                 }
                 else
                 {
-                    /* Not a usable receiver. Resume it with an error and
-                     * keep the message queued. */
+                    /* Resume it with an error and keep the message. */
                     ( void ) maxrtos_ipc_resolve(
                         table, receiver_id, MAXRTOS_ERR_INVALID_STATE );
 
@@ -247,17 +238,6 @@ maxrtos_status_t maxrtos_kernel_buffer_send(
                     if( status == MAXRTOS_OK )
                     {
                         status = MAXRTOS_PENDING;
-                    }
-                    else if( status == MAXRTOS_ERR_QUEUE_EMPTY )
-                    {
-                        /* No other process in the partition to run, so
-                         * the caller cannot be blocked: report the
-                         * buffer state as a non-blocking send would. */
-                        status = MAXRTOS_ERR_QUEUE_FULL;
-                    }
-                    else
-                    {
-                        /* Any other status is returned as is. */
                     }
                 }
             }
@@ -353,9 +333,7 @@ maxrtos_status_t maxrtos_kernel_buffer_receive(
                     }
                     else
                     {
-                        /* No other process in the partition to run (or the
-                         * call was rejected): return the status as a
-                         * non-blocking receive would. */
+                        /* The call was rejected: return its status. */
                     }
                 }
             }

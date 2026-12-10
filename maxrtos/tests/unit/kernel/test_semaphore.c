@@ -327,7 +327,7 @@ static void test_timed_wait_expires_and_leaves_wait_list( void )
     printf( "test_timed_wait_expires_and_leaves_wait_list: PASS\n" );
 }
 
-static void test_wait_fails_when_nothing_else_can_run( void )
+static void test_wait_blocks_when_nothing_else_can_run( void )
 {
     maxrtos_semaphore_id_t s;
     maxrtos_process_id_t a;
@@ -352,11 +352,11 @@ static void test_wait_fails_when_nothing_else_can_run( void )
     assert( next == b );
 
     assert(
-        wait_on( s, MAXRTOS_TIMEOUT_INFINITE, b, &next ) ==
-        MAXRTOS_ERR_TIMEOUT );
-    assert( state_of( b ) == MAXRTOS_PROCESS_STATE_RUNNING );
+        wait_on( s, MAXRTOS_TIMEOUT_INFINITE, b, &next ) == MAXRTOS_PENDING );
+    assert( next == MAXRTOS_INVALID_PROCESS_ID );
+    assert( state_of( b ) == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    printf( "test_wait_fails_when_nothing_else_can_run: PASS\n" );
+    printf( "test_wait_blocks_when_nothing_else_can_run: PASS\n" );
 }
 
 static void test_other_partition_and_bad_handles_rejected( void )
@@ -477,7 +477,7 @@ int main( void )
     test_waiters_served_by_priority_then_fifo();
     test_equal_priority_waiters_are_fifo();
     test_timed_wait_expires_and_leaves_wait_list();
-    test_wait_fails_when_nothing_else_can_run();
+    test_wait_blocks_when_nothing_else_can_run();
     test_other_partition_and_bad_handles_rejected();
     test_get_status_reports_value_maximum_and_waiters();
 

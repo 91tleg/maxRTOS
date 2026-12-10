@@ -409,7 +409,7 @@ static void test_block_and_dispatch_rejects_non_running_process( void )
     printf( "test_block_and_dispatch_rejects_non_running_process: PASS\n" );
 }
 
-static void test_block_and_dispatch_rejects_empty_ready_queue( void )
+static void test_block_and_dispatch_idles_on_empty_ready_queue( void )
 {
     maxrtos_partition_table_t table;
     maxrtos_process_id_t id;
@@ -426,15 +426,16 @@ static void test_block_and_dispatch_rejects_empty_ready_queue( void )
     assert( out == id );
     assert( table.current_id[ 0U ] == id );
 
-    /* The current process is RUNNING and is not in the READY queue.
-     * No other process is available, so blocking cannot proceed. */
+    /* Nothing else is READY: it blocks and the CPU idles. */
     assert(
         maxrtos_partition_block_and_dispatch( &table, 0U, id, &out ) ==
-        MAXRTOS_ERR_QUEUE_EMPTY );
+        MAXRTOS_OK );
 
-    assert( table.current_id[ 0U ] == id );
+    assert( out == MAXRTOS_INVALID_PROCESS_ID );
+    assert( table.current_id[ 0U ] == MAXRTOS_INVALID_PROCESS_ID );
+    assert( maxrtos_process_get( id )->state == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    printf( "test_block_and_dispatch_rejects_empty_ready_queue: PASS\n" );
+    printf( "test_block_and_dispatch_idles_on_empty_ready_queue: PASS\n" );
 }
 
 static void test_block_and_dispatch_blocks_current_and_runs_next( void )
@@ -513,9 +514,10 @@ static void test_block_and_dispatch_does_not_change_other_partition( void )
 
     assert(
         maxrtos_partition_block_and_dispatch( &table, 0U, p0, &out ) ==
-        MAXRTOS_ERR_QUEUE_EMPTY );
+        MAXRTOS_OK );
 
-    assert( table.current_id[ 0U ] == p0 );
+    assert( out == MAXRTOS_INVALID_PROCESS_ID );
+    assert( table.current_id[ 0U ] == MAXRTOS_INVALID_PROCESS_ID );
     assert( table.current_id[ 1U ] == MAXRTOS_INVALID_PROCESS_ID );
 
     assert(
@@ -657,7 +659,7 @@ int main( void )
     test_block_and_dispatch_rejects_bad_args();
     test_block_and_dispatch_rejects_halted_partition();
     test_block_and_dispatch_rejects_non_running_process();
-    test_block_and_dispatch_rejects_empty_ready_queue();
+    test_block_and_dispatch_idles_on_empty_ready_queue();
     test_block_and_dispatch_blocks_current_and_runs_next();
     test_block_and_dispatch_does_not_change_other_partition();
 

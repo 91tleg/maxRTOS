@@ -1,11 +1,6 @@
 /**
  * @file main.c
- * @brief Minimal Cortex-M7 hardware integration test.
- *
- * All MPU/partition-table/frame-schedule setup lives in maxrtos_config.h/.c
- * generated from tools/maxrtos_codegen.
- *
- * This file only does board bring-up and application logic.
+ * @brief Demo: board bring-up and application processes.
  */
 
 #include <stdint.h>
@@ -106,14 +101,10 @@ static void led_ld2_toggle( void )
     GPIOE_ODR ^= ( 1UL << LED_LD2_PIN );
 }
 
-/* Ticks each process waits between toggles: 0.5 s. A waiting process gives
- * the CPU to the partition's other process, or the CPU idles. */
+/* Time between LED toggles. */
 #define BLINK_DELAY MAXRTOS_MS( 500 )
 
-/* The sender never waits: if the queue is full the message is dropped. The
- * receiver blocks until a message arrives. Blocking needs another READY
- * process in the caller's partition to run meanwhile, which the *_aux
- * processes provide. */
+/* The sender drops the message if the queue is full. */
 #define IPC_SEND_TIMEOUT    ( 0U )
 #define IPC_RECEIVE_TIMEOUT ( MAXRTOS_TIMEOUT_INFINITE )
 
@@ -162,14 +153,8 @@ static void process_application_entry( void * arg )
     }
 }
 
-/* Same priority as the partition's main process, so while either waits the
- * CPU goes to the other. A wait or a yield goes only to another READY process
- * in the caller's own partition.
- *
- * These processes are unprivileged, so they may only touch what the MPU maps
- * for them: their partition's domain and the peripheral region.
- * Kernel globals (DTCM) are privileged-only, so progress is shown on LD2
- * (shared by both aux processes) and not through a counter variable. */
+/* Unprivileged processes cannot write kernel globals, so progress is shown on
+ * LD2. */
 static void process_control_aux_entry( void * arg )
 {
     ( void ) arg;

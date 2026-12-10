@@ -269,10 +269,10 @@ static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
     }
 }
 
-/* On MAXRTOS_PENDING the kernel has already made next_id RUNNING, so only the
- * hardware switch remains. The caller's r0 is left alone: its result is
- * delivered on resume by maxrtos_arch_apply_resume_result(). */
-static void maxrtos_arch_svc_finish_ipc(
+/* On MAXRTOS_PENDING the caller is blocked, and next_id is the process to run
+ * or MAXRTOS_INVALID_PROCESS_ID to idle. The caller's r0 is left alone: its
+ * result is delivered on resume by maxrtos_arch_apply_resume_result(). */
+static void maxrtos_arch_svc_finish_wait(
     uint32_t * stacked_args,
     maxrtos_status_t status,
     maxrtos_process_id_t next_id )
@@ -281,17 +281,22 @@ static void maxrtos_arch_svc_finish_ipc(
     {
         maxrtos_process_control_block_t * next_pcb;
 
-        next_pcb = maxrtos_process_get( next_id );
+        if( next_id == MAXRTOS_INVALID_PROCESS_ID )
+        {
+            next_pcb = maxrtos_arch_idle_pcb();
+        }
+        else
+        {
+            next_pcb = maxrtos_process_get( next_id );
+        }
 
         if( next_pcb == NULL )
         {
             maxrtos_arch_svc_invalid();
         }
-        else
-        {
-            maxrtos_arch_set_next_pcb( next_pcb );
-            maxrtos_arch_request_context_switch();
-        }
+
+        maxrtos_arch_set_next_pcb( next_pcb );
+        maxrtos_arch_request_context_switch();
     }
     else
     {
@@ -342,7 +347,7 @@ static void maxrtos_arch_svc_queue_send( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_queue_receive( uint32_t * stacked_args )
@@ -387,7 +392,7 @@ static void maxrtos_arch_svc_queue_receive( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_queue_count( uint32_t * stacked_args )
@@ -405,40 +410,6 @@ static void maxrtos_arch_svc_queue_count( uint32_t * stacked_args )
     else
     {
         stacked_args[ 0 ] = 0U;
-    }
-}
-
-/* Unlike an IPC wait, a timed or periodic wait blocks even when no other
- * process is READY: the CPU idles until the wake-up or the end of the slot. */
-static void maxrtos_arch_svc_finish_wait(
-    uint32_t * stacked_args,
-    maxrtos_status_t status,
-    maxrtos_process_id_t next_id )
-{
-    if( status == MAXRTOS_PENDING )
-    {
-        maxrtos_process_control_block_t * next_pcb;
-
-        if( next_id == MAXRTOS_INVALID_PROCESS_ID )
-        {
-            next_pcb = maxrtos_arch_idle_pcb();
-        }
-        else
-        {
-            next_pcb = maxrtos_process_get( next_id );
-        }
-
-        if( next_pcb == NULL )
-        {
-            maxrtos_arch_svc_invalid();
-        }
-
-        maxrtos_arch_set_next_pcb( next_pcb );
-        maxrtos_arch_request_context_switch();
-    }
-    else
-    {
-        stacked_args[ 0 ] = ( uint32_t ) status;
     }
 }
 
@@ -635,7 +606,7 @@ static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_mutex_unlock( uint32_t * stacked_args )
@@ -689,7 +660,7 @@ static void maxrtos_arch_svc_semaphore_wait( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_semaphore_signal( uint32_t * stacked_args )
@@ -759,7 +730,7 @@ static void maxrtos_arch_svc_buffer_send( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_buffer_receive( uint32_t * stacked_args )
@@ -804,7 +775,7 @@ static void maxrtos_arch_svc_buffer_receive( uint32_t * stacked_args )
             &next_id );
     }
 
-    maxrtos_arch_svc_finish_ipc( stacked_args, status, next_id );
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
 static void maxrtos_arch_svc_buffer_status( uint32_t * stacked_args )
