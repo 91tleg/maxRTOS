@@ -15,6 +15,8 @@
 #include "sim_system.h"
 #include "sim_test.h"
 
+#include "maxrtos/arch/cortex_m7/context_switch.h"
+#include "maxrtos/arch/cortex_m7/systick.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/tick.h"
 
@@ -166,6 +168,20 @@ static void test_frame_begins_at_tick_zero_with_the_first_slot( void )
     sim_shutdown();
 }
 
+static void test_tick_before_start_is_ignored( void )
+{
+    sim_system_spec_t spec;
+
+    sim_spec_two_partitions( &spec, runner_0, runner_2 );
+    sim_build( &spec );
+
+    maxrtos_arch_systick();
+
+    SIM_EXPECT( maxrtos_arch_get_next_pcb() == NULL );
+    SIM_EXPECT_EQ( maxrtos_kernel_time_now(), 0 );
+    sim_shutdown();
+}
+
 static void test_start_without_runnable_processes_stops_safely( void )
 {
     sim_system_spec_t spec;
@@ -195,6 +211,9 @@ static sim_case_t const s_cases[] = {
     SIM_CASE(
         test_frame_begins_at_tick_zero_with_the_first_slot,
         "The major frame starts at tick zero with the first slot" ),
+    SIM_CASE(
+        test_tick_before_start_is_ignored,
+        "A tick before the scheduler starts is ignored" ),
     SIM_CASE(
         test_start_without_runnable_processes_stops_safely,
         "No runnable process: safe stop with a reason" ),
