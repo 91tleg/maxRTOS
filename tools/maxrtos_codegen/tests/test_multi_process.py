@@ -101,6 +101,16 @@ def test_duplicate_process_name_across_partitions():
         load_config(raw)
 
 
+def test_names_that_make_the_same_stack_section_are_rejected():
+    # Both would be ".partition_a_b_c_stack".
+    raw = _base([
+        {"id": 0, "name": "a", "mpu": {}, "processes": [_proc("b_c")]},
+        {"id": 1, "name": "a_b", "mpu": {}, "processes": [_proc("c")]},
+    ])
+    with pytest.raises(ConfigError, match=r"\.partition_a_b_c_stack"):
+        load_config(raw)
+
+
 def test_stack_size_must_be_multiple_of_alignment():
     raw = _base()
     raw["partitions"][0]["processes"][0]["stack_size"] = "768B"

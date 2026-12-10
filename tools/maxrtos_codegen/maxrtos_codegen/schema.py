@@ -438,6 +438,7 @@ def load_config(raw: dict) -> RtosConfig:
     seen_ids: set[int] = set()
     seen_names: set[str] = set()
     seen_process_names: set[str] = set()
+    seen_stack_sections: set[str] = set()
     partitions: list[Partition] = []
     for i, p in enumerate(partitions_raw):
         ctx = f"partitions[{i}]"
@@ -515,6 +516,16 @@ def load_config(raw: dict) -> RtosConfig:
             if pname in seen_process_names:
                 raise ConfigError(f"duplicate process name {pname!r}")
             seen_process_names.add(pname)
+
+            # The linker script finds a stack by this name alone.
+            section = f".partition_{name}_{pname}_stack"
+            if section in seen_stack_sections:
+                raise ConfigError(
+                    f"{pctx}.name {pname!r} in partition {name!r} gives the stack "
+                    f"section {section!r}, which another process already has; "
+                    f"rename the process or the partition"
+                )
+            seen_stack_sections.add(section)
 
             stack_size = parse_size(pr["stack_size"])
             stack_align = parse_size(pr["stack_alignment"])
