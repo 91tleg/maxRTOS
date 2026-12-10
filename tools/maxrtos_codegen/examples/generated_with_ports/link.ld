@@ -83,12 +83,11 @@ SECTIONS
         __bss_end__ = _ebss;
     } >DTCM
 
-    ._user_heap_stack :
+    ._main_stack :
     {
         . = ALIGN(8);
         PROVIDE(end = .);
         PROVIDE(_end = .);
-        . = . + _Min_Heap_Size;
         . = . + _Min_Stack_Size;
         . = ALIGN(8);
     } >DTCM
@@ -98,5 +97,4 @@ SECTIONS
 
 /* Main/interrupt stack. */
 __StackTop = ORIGIN(DTCM) + LENGTH(DTCM);
-_Min_Heap_Size = 0x200;
 _Min_Stack_Size = 0x400;
