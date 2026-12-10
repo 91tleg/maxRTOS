@@ -2,13 +2,8 @@
  * @file mpu_hw.c
  * @brief Cortex-M7 MPU hardware configuration.
  *
- * Translates validated MPU configuration into hardware register
- * settings and performs the required synchronization barriers.
- *
- * MPU regions below MAXRTOS_MPU_PARTITION_REGION are reserved for
- * system mappings. MAXRTOS_MPU_PARTITION_REGION is reused for the
- * currently scheduled partition. No other region is used: ports are not
- * memory-mapped, so a switch between partitions reprograms one region.
+ * Regions below MAXRTOS_MPU_PARTITION_REGION are for system mappings. A
+ * partition switch reprograms only the partition region.
  */
 
 #include <stdint.h>
@@ -27,7 +22,6 @@
 #define MAXRTOS_MPU_CTRL_ENABLE_BIT     ( UINT32_C( 1 ) << 0U )
 #define MAXRTOS_MPU_CTRL_PRIVDEFENA_BIT ( UINT32_C( 1 ) << 2U )
 
-/* RASR bit-field positions. */
 #define MAXRTOS_RASR_ENABLE_POS ( 0U )
 #define MAXRTOS_RASR_SIZE_POS   ( 1U )
 #define MAXRTOS_RASR_B_POS      ( 16U )
@@ -37,44 +31,34 @@
 #define MAXRTOS_RASR_AP_POS     ( 24U )
 #define MAXRTOS_RASR_XN_POS     ( 28U )
 
-/* RASR access-permission encodings. */
 #define MAXRTOS_RASR_AP_NO_ACCESS  ( UINT32_C( 0 ) )
 #define MAXRTOS_RASR_AP_READ_ONLY  ( UINT32_C( 6 ) )
 #define MAXRTOS_RASR_AP_READ_WRITE ( UINT32_C( 3 ) )
 
-/* Privileged-only AP encodings. */
 #define MAXRTOS_RASR_AP_PRIV_READ_WRITE ( UINT32_C( 1 ) )
 #define MAXRTOS_RASR_AP_PRIV_READ_ONLY  ( UINT32_C( 5 ) )
 
-/* Default memory attributes for configured regions: Normal memory,
- * inner/outer write-back cacheable, and non-shareable. */
+/* C is clear for Device memory. */
 #define MAXRTOS_RASR_TEX_DEFAULT ( UINT32_C( 0 ) )
-#define MAXRTOS_RASR_C_DEFAULT   ( UINT32_C( 1 ) )
+#define MAXRTOS_RASR_C_NORMAL    ( UINT32_C( 1 ) )
+#define MAXRTOS_RASR_C_DEVICE    ( UINT32_C( 0 ) )
 #define MAXRTOS_RASR_B_DEFAULT   ( UINT32_C( 1 ) )
 #define MAXRTOS_RASR_S_DEFAULT   ( UINT32_C( 0 ) )
+
+/* Device ranges of the ARMv7-M memory map. */
+#define MAXRTOS_PERIPHERAL_START      ( 0x40000000UL )
+#define MAXRTOS_PERIPHERAL_END        ( 0x60000000UL )
+#define MAXRTOS_EXTERNAL_DEVICE_START ( 0xA0000000UL )
 
 #define MAXRTOS_RASR_XN_EXECUTABLE     ( UINT32_C( 0 ) )
 #define MAXRTOS_RASR_XN_NON_EXECUTABLE ( UINT32_C( 1 ) )
 
 static maxrtos_mpu_config_t const * s_config = NULL;
 
-/* Partition whose region is currently programmed into the partition
- * slot. No partition is loaded until the first context switch, and
- * installing a new configuration invalidates whatever was loaded. */
+/* The partition loaded in the partition region. */
 static uint32_t s_active_partition_id = MAXRTOS_INVALID_PARTITION_ID;
 
-/**
- * @brief Convert a power-of-two region size to the ARM MPU SIZE field.
- *
- * The ARM MPU SIZE field encodes:
- *
- *     SIZE = log2(region_size) - 1
- *
- * @param[in] size_bytes
- *     Region size in bytes. Must be a power of two and at least 32 bytes.
- *
- * @return Encoded ARM MPU SIZE field value.
- */
+/* SIZE = log2(size_bytes) - 1, for a power of two of at least 32. */
 static uint32_t maxrtos_mpu_encode_size_field( uint32_t size_bytes )
 {
     uint32_t size_field;
@@ -94,8 +78,14 @@ static uint32_t maxrtos_mpu_encode_size_field( uint32_t size_bytes )
     return size_field;
 }
 
-/* Program one region. Callers issue MAXRTOS_PORT_BARRIER() once after the
- * last region they change, not after each. */
+static bool maxrtos_mpu_is_device( uint32_t address )
+{
+    return ( ( address >= MAXRTOS_PERIPHERAL_START ) &&
+             ( address < MAXRTOS_PERIPHERAL_END ) ) ||
+           ( address >= MAXRTOS_EXTERNAL_DEVICE_START );
+}
+
+/* The caller issues MAXRTOS_PORT_BARRIER(). */
 static void maxrtos_arch_mpu_program_region(
     uint32_t region_number,
     uint32_t base_address,
@@ -106,6 +96,7 @@ static void maxrtos_arch_mpu_program_region(
     uint32_t size_field;
     uint32_t ap_field;
     uint32_t xn_field;
+    uint32_t c_field;
     uint32_t rasr;
 
     size_field = maxrtos_mpu_encode_size_field( size_bytes );
@@ -136,6 +127,8 @@ static void maxrtos_arch_mpu_program_region(
 
     xn_field = executable ? MAXRTOS_RASR_XN_EXECUTABLE
                           : MAXRTOS_RASR_XN_NON_EXECUTABLE;
+    c_field = maxrtos_mpu_is_device( base_address ) ? MAXRTOS_RASR_C_DEVICE
+                                                    : MAXRTOS_RASR_C_NORMAL;
 
     MAXRTOS_PORT_MPU_REG_WRITE( MAXRTOS_MPU_RNR, region_number );
     MAXRTOS_PORT_MPU_REG_WRITE( MAXRTOS_MPU_RBAR, base_address );
@@ -144,11 +137,10 @@ static void maxrtos_arch_mpu_program_region(
            ( size_field << MAXRTOS_RASR_SIZE_POS ) |
            ( ap_field << MAXRTOS_RASR_AP_POS ) |
            ( MAXRTOS_RASR_TEX_DEFAULT << MAXRTOS_RASR_TEX_POS ) |
-           ( MAXRTOS_RASR_C_DEFAULT << MAXRTOS_RASR_C_POS ) |
+           ( c_field << MAXRTOS_RASR_C_POS ) |
            ( MAXRTOS_RASR_B_DEFAULT << MAXRTOS_RASR_B_POS ) |
            ( MAXRTOS_RASR_S_DEFAULT << MAXRTOS_RASR_S_POS ) |
            ( xn_field << MAXRTOS_RASR_XN_POS );
-    /* SRD remains zero, enabling all subregions. */
 
     MAXRTOS_PORT_MPU_REG_WRITE( MAXRTOS_MPU_RASR, rasr );
 }
@@ -170,8 +162,7 @@ void maxrtos_arch_mpu_init( bool privileged_default_map )
     uint32_t ctrl;
     uint32_t region_number;
 
-    /* Only the system regions and the partition region may map anything.
-     * Clear the rest, in case something that ran before left them set. */
+    /* Disable anything left over from earlier code. */
     for( region_number = MAXRTOS_MPU_PARTITION_REGION + 1U;
          region_number < MAXRTOS_MPU_HW_REGION_COUNT;
          region_number++ )
@@ -199,8 +190,7 @@ static maxrtos_status_t maxrtos_arch_mpu_configure_for_partition(
 
     if( ( uint32_t ) partition_id == s_active_partition_id )
     {
-        /* Same partition as the last switch (a yield or rotation inside
-         * it): its domain is already loaded. */
+        /* Already loaded. */
         status = MAXRTOS_OK;
     }
     else
@@ -237,9 +227,7 @@ maxrtos_status_t maxrtos_arch_mpu_configure_for_next_pcb(
     {
         if( next_pcb->partition_id == MAXRTOS_INVALID_PARTITION_ID )
         {
-            /* The architecture idle context: privileged and belongs to
-             * no partition, so there is no partition memory to map. The
-             * previously loaded partition region is left as it is. */
+            /* Idle has no partition memory to map. */
             status = MAXRTOS_OK;
         }
         else
@@ -302,7 +290,7 @@ bool maxrtos_arch_mpu_partition_owns_range(
 
         end = address + size;
 
-        /* end < address detects wrap-around. */
+        /* end > address rules out wrap-around. */
         owns = ( end > address ) && ( address >= region.base_address ) &&
                ( end <= ( region.base_address + region.size_bytes ) );
     }

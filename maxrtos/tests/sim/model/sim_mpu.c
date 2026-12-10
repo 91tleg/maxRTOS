@@ -1,18 +1,9 @@
 /**
  * @file sim_mpu.c
- * @brief Register-level model of the ARMv7-M protected memory system
- *        architecture (PMSAv7) MPU.
+ * @brief Register-level model of the ARMv7-M MPU.
  *
- * The production MPU driver (arch/cortex_m7/src/mpu_hw.c) is compiled
- * unchanged and programs this model through its register hooks. Access
- * checks then follow the architectural rules, so a test observes what the
- * driver really configured, not what a test double claims.
- *
- * Modelled: 16 regions, RNR/RBAR/RASR/CTRL, power-of-two sizes, base
- * alignment, the AP encodings, region overlap (highest number wins),
- * PRIVDEFENA, and denial of unmapped access for unprivileged code.
- * Not modelled: subregions (the driver never uses them), attributes,
- * execute-never, alignment faults.
+ * Not modelled: subregions, execute-never, alignment faults, and the effect of
+ * memory attributes.
  */
 
 #include <stdbool.h>
@@ -32,6 +23,7 @@ typedef struct
     uint32_t base;
     uint32_t size; /* bytes; 0 when disabled */
     uint32_t ap;
+    uint32_t attributes; /* TEX, S, C, B */
     bool xn;
 } sim_mpu_region_t;
 
@@ -85,14 +77,14 @@ void sim_mpu_write(
 
                 r->enabled = ( value & 1U ) != 0U;
                 r->ap = ( value >> 24U ) & 0x7U;
+                r->attributes = ( value >> 16U ) & 0x3FU;
                 r->xn = ( ( value >> 28U ) & 1U ) != 0U;
                 r->size = ( size_field >= 4U && size_field < 31U )
                               ? ( 2UL << size_field )
                               : 0U;
                 r->base = s_mpu.rbar_shadow[ s_mpu.rnr ] & 0xFFFFFFE0UL;
 
-                /* The architecture requires base to be size aligned; a
-                 * driver bug here would be UNPREDICTABLE on silicon. */
+                /* A misaligned base is UNPREDICTABLE on hardware. */
                 if( r->enabled &&
                     ( ( r->size == 0U ) || ( ( r->base % r->size ) != 0U ) ) )
                 {
@@ -168,9 +160,7 @@ static int find_region( uint32_t address )
     return found;
 }
 
-/* Smallest address > a at which some enabled region starts or ends, so the
- * access decision is constant on [a, boundary - 1]. UINT32_MAX + 1 is
- * represented by 0 (no further boundary). */
+/* The next address after a where a region starts or ends, or 0 if none. */
 static uint32_t next_boundary( uint32_t a )
 {
     uint32_t best = 0U;
@@ -255,6 +245,11 @@ bool sim_mpu_access_ok(
 
         a = segment_last + 1U;
     }
+}
+
+uint32_t sim_mpu_region_attributes( uint32_t region )
+{
+    return ( region < MPU_REGIONS ) ? s_mpu.region[ region ].attributes : 0U;
 }
 
 bool sim_mpu_region_info(

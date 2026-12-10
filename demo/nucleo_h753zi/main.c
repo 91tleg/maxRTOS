@@ -20,12 +20,14 @@
 #define GPIOB_BASE  ( 0x58020400UL )
 #define GPIOB_MODER ( *( volatile uint32_t * ) ( GPIOB_BASE + 0x00UL ) )
 
-#define GPIOB_ODR ( *( volatile uint32_t * ) ( GPIOB_BASE + 0x14UL ) )
+#define GPIOB_ODR  ( *( volatile uint32_t * ) ( GPIOB_BASE + 0x14UL ) )
+#define GPIOB_BSRR ( *( volatile uint32_t * ) ( GPIOB_BASE + 0x18UL ) )
 
 #define GPIOE_BASE  ( 0x58021000UL )
 #define GPIOE_MODER ( *( volatile uint32_t * ) ( GPIOE_BASE + 0x00UL ) )
 
-#define GPIOE_ODR ( *( volatile uint32_t * ) ( GPIOE_BASE + 0x14UL ) )
+#define GPIOE_ODR  ( *( volatile uint32_t * ) ( GPIOE_BASE + 0x14UL ) )
+#define GPIOE_BSRR ( *( volatile uint32_t * ) ( GPIOE_BASE + 0x18UL ) )
 
 #define LED_LD2_PIN ( 1U )
 #define LED_LD1_PIN ( 0U )
@@ -86,19 +88,29 @@ static void board_leds_init( void )
     GPIOE_MODER |= ( 0x1UL << ( LED_LD2_PIN * 2U ) );
 }
 
+/* In BSRR, the low half sets pins and the high half clears them. */
+static uint32_t led_toggle_bits(
+    uint32_t odr,
+    uint32_t pin )
+{
+    uint32_t const mask = 1UL << pin;
+
+    return ( ( odr & mask ) != 0U ) ? ( mask << 16U ) : mask;
+}
+
 static void led_ld1_toggle( void )
 {
-    GPIOB_ODR ^= ( 1UL << LED_LD1_PIN );
+    GPIOB_BSRR = led_toggle_bits( GPIOB_ODR, LED_LD1_PIN );
 }
 
 static void led_ld3_toggle( void )
 {
-    GPIOB_ODR ^= ( 1UL << LED_LD3_PIN );
+    GPIOB_BSRR = led_toggle_bits( GPIOB_ODR, LED_LD3_PIN );
 }
 
 static void led_ld2_toggle( void )
 {
-    GPIOE_ODR ^= ( 1UL << LED_LD2_PIN );
+    GPIOE_BSRR = led_toggle_bits( GPIOE_ODR, LED_LD2_PIN );
 }
 
 /* Time between LED toggles. */
@@ -148,8 +160,6 @@ static void process_application_entry( void * arg )
                 IPC_RECEIVE_TIMEOUT ) == MAXRTOS_OK )
         {
         }
-
-        ( void ) maxrtos_timed_wait( BLINK_DELAY );
     }
 }
 
