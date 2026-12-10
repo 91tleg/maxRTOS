@@ -111,6 +111,24 @@ def test_names_that_make_the_same_stack_section_are_rejected():
         load_config(raw)
 
 
+@pytest.mark.parametrize("size", [1, 16])
+def test_an_mpu_region_below_the_hardware_minimum_is_rejected(size):
+    raw = _base()
+    raw["mpu"]["regions"].append(
+        {"number": 4, "base": "0x40000000", "size": size, "access": "read_write"}
+    )
+    with pytest.raises(ConfigError, match="at least 32"):
+        load_config(raw)
+
+
+def test_the_smallest_mpu_region_is_accepted():
+    raw = _base()
+    raw["mpu"]["regions"].append(
+        {"number": 4, "base": "0x40000000", "size": 32, "access": "read_write"}
+    )
+    load_config(raw)
+
+
 def test_stack_size_must_be_multiple_of_alignment():
     raw = _base()
     raw["partitions"][0]["processes"][0]["stack_size"] = "768B"

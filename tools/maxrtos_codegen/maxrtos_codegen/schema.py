@@ -672,6 +672,10 @@ def load_config(raw: dict) -> RtosConfig:
         size = parse_size(r["size"])
         if not is_power_of_two(size):
             raise ConfigError(f"{ctx}.size ({size}) must be a power of two")
+        if size < MPU_MIN_REGION_SIZE:
+            raise ConfigError(
+                f"{ctx}.size ({size}) must be at least {MPU_MIN_REGION_SIZE} bytes"
+            )
 
         if base % size != 0:
             raise ConfigError(
