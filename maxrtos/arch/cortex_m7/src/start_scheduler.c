@@ -3,6 +3,7 @@
  * @brief Cortex-M7 scheduler startup.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "maxrtos/config.h"
@@ -11,6 +12,7 @@
 #include "maxrtos/kernel/start_scheduler.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
+#include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/systick.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 
@@ -28,6 +30,13 @@ static void maxrtos_arch_start_scheduler(
     status = maxrtos_kernel_start_scheduler(
         frame_schedule, partition_table, &first_pcb );
 
+    if( status == MAXRTOS_ERR_QUEUE_EMPTY )
+    {
+        /* Nothing to run in the first slot: idle, as in any other. */
+        first_pcb = maxrtos_arch_idle_pcb();
+        status = MAXRTOS_OK;
+    }
+
     if( status != MAXRTOS_OK )
     {
         MAXRTOS_PORT_HALT();
@@ -41,7 +50,9 @@ void maxrtos_scheduler_start( void )
     maxrtos_frame_schedule_t const * frame_schedule;
     maxrtos_partition_table_t * partition_table;
     maxrtos_process_id_t id;
+    bool registered;
 
+    registered = false;
     frame_schedule = maxrtos_arch_get_frame_schedule();
     partition_table = maxrtos_arch_get_partition_table();
 
@@ -64,7 +75,14 @@ void maxrtos_scheduler_start( void )
             {
                 MAXRTOS_START_HALT();
             }
+
+            registered = true;
         }
+    }
+
+    if( !registered )
+    {
+        MAXRTOS_START_HALT();
     }
 
     maxrtos_arch_start_scheduler( frame_schedule, partition_table );
