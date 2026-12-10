@@ -2,11 +2,10 @@
  * @file test_fatal_hook.c
  * @brief An application can take over when the kernel cannot continue.
  *
- * control_aux executes BKPT. With no debugger that is a HardFault whose
- * CFSR names no MemManage, BusFault or UsageFault cause, so it cannot be
- * attributed to a process. HardFault_Handler must end in maxrtos_arch_fatal(),
- * and the strong definition below, which replaces the kernel's weak halt, must
- * be the one that runs.
+ * The poll function, which runs in the SysTick handler, executes BKPT. With no
+ * debugger that is a HardFault that cannot be blamed on a process, so it must
+ * end in maxrtos_arch_fatal(), and the strong definition below, which replaces
+ * the kernel's weak halt, must be the one that runs.
  */
 
 #include "harness.h"
@@ -33,18 +32,6 @@ static void application_main( void * arg )
     for( ;; )
     {
         maxrtos_yield();
-    }
-}
-
-static void control_aux( void * arg )
-{
-    ( void ) arg;
-
-    EMU_RES[ C_BKPT_REACHED ]++;
-    __asm volatile( "bkpt #0" );
-
-    for( ;; )
-    {
     }
 }
 
@@ -77,13 +64,16 @@ void maxrtos_arch_fatal( void )
 void emu_test_setup( void )
 {
     EMU_CREATE( control_main, PARTITION_ID_control, control_main );
-    EMU_CREATE( control_aux, PARTITION_ID_control, control_aux );
     EMU_CREATE( application_main, PARTITION_ID_application, application_main );
 }
 
 int emu_test_poll( uint32_t tick )
 {
-    ( void ) tick;
+    if( tick == 10U )
+    {
+        EMU_RES[ C_BKPT_REACHED ]++;
+        __asm volatile( "bkpt #0" );
+    }
 
     /* The verdict comes from the hook itself; reaching the tick limit means
      * it never ran. */

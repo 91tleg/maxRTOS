@@ -32,6 +32,9 @@
  * for the larger register save and stack frame. */
 #define MAXRTOS_SVC_NOINLINE __attribute__( ( noinline ) )
 
+/* r0-r3, r12, lr, pc and xPSR. */
+#define MAXRTOS_SVC_FRAME_BYTES ( 32U )
+
 static void maxrtos_arch_svc_invalid( void );
 
 static maxrtos_time_t maxrtos_arch_svc_time_arg(
@@ -95,12 +98,40 @@ MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_read(
 
 MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_preempt_check( void );
 
+bool maxrtos_arch_svc_frame_ok( uint32_t const * frame )
+{
+    maxrtos_process_control_block_t const * pcb;
+    bool ok;
+
+    pcb = maxrtos_arch_get_current_pcb();
+    ok = false;
+
+    /* The hardware cannot save a frame to memory the process cannot write,
+     * but the SVC still runs. NULL means that fault already removed the
+     * caller. */
+    if( pcb != NULL )
+    {
+        uintptr_t const address = ( uintptr_t ) frame;
+        uintptr_t const base = ( uintptr_t ) pcb->stack_base;
+
+        ok = ( address >= base ) &&
+             ( ( address - base ) <=
+               ( pcb->stack_size - MAXRTOS_SVC_FRAME_BYTES ) );
+
+        if( !ok )
+        {
+            maxrtos_arch_handle_fault( MAXRTOS_FAULT_MEMORY_ACCESS );
+        }
+    }
+
+    return ok;
+}
+
 void maxrtos_arch_svc_dispatch(
     uint32_t * stacked_args,
     uint8_t svc_number )
 {
-    if( ( stacked_args == NULL ) ||
-        ( svc_number >= ( uint8_t ) MAXRTOS_SVC_COUNT ) )
+    if( stacked_args == NULL )
     {
         maxrtos_arch_svc_invalid();
     }
@@ -211,7 +242,8 @@ void maxrtos_arch_svc_dispatch(
 
         default:
         {
-            maxrtos_arch_svc_invalid();
+            /* An unknown number is a fault of the caller alone. */
+            maxrtos_arch_handle_fault( MAXRTOS_FAULT_ILLEGAL_INSTRUCTION );
             break;
         }
     }
