@@ -24,6 +24,7 @@ semihosting, so the QEMU exit status is the result and no debugger is needed.
 | `emu_idle_wait` | with no other process in its partition ready, a semaphore wait still lasts its whole timeout, and an infinite queue receive is ended by a message from another partition |
 | `emu_time_args` | 64-bit timeouts, delays and the time cross the real SVC boundary whole, for every blocking call, and negative timeouts are rejected |
 | `emu_partition_data` | a partition's globals start at zero, are shared by its processes and accepted by system calls, keep their values across a process restart, and cannot be written or passed to the kernel by another partition |
+| `emu_svc_stack` | a system call made with the stack pointer in kernel memory writes nothing there, and only the caller is restarted |
 | `emu_fatal_hook` | A fault that cannot be attributed to a process (a `BKPT` with no debugger) ends in the application's own `maxrtos_arch_fatal()`, which replaces the kernel's weak halt |
 | `emu_deadline_supervision` | periodic release through the real `maxrtos_periodic_wait()` SVC and idle switch; a punctual process never misses, an overrunning one is detected and restarted; the other partition is undisturbed |
 | `emu_partition_privilege` | a system partition runs privileged and an application partition does not, through the real CONTROL.nPRIV switch; all tests run with PRIVDEFENA clear |

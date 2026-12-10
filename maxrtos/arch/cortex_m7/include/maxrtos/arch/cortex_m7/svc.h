@@ -9,6 +9,7 @@
 #ifndef MAXRTOS_ARCH_CORTEX_M7_SVC_H
 #define MAXRTOS_ARCH_CORTEX_M7_SVC_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -39,6 +40,14 @@ typedef enum
 
     MAXRTOS_SVC_COUNT
 } maxrtos_svc_number_t;
+
+/**
+ * @brief Check that a process's exception frame is in its own stack.
+ *
+ * Called from SVC_Handler before the frame is touched. A caller whose frame is
+ * not is treated as having faulted.
+ */
+bool maxrtos_arch_svc_frame_ok( uint32_t const * frame );
 
 /**
  * @brief Dispatch an SVC request.
