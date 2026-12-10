@@ -61,9 +61,9 @@ cmake --build build/tests && ctest --test-dir build/tests --output-on-failure
 
 These run on your computer. There are also tests for
 [QEMU](maxrtos/tests/qemu/README.md) and
-[real hardware](maxrtos/tests/hil/README.md).
+[real hardware](maxrtos/tests/target/README.md).
 
 ## Performance
 
 A yield between two processes takes 348 cycles on average (0.73 µs at 480 MHz).
-See the [full results](maxrtos/tests/hil/bench/RESULTS.md).
+See the [full results](maxrtos/tests/target/bench/RESULTS.md).
