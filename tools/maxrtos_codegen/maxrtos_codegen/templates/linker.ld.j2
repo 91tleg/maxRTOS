@@ -90,12 +90,11 @@ SECTIONS
         __bss_end__ = _ebss;
     } >{{ kernel_region|upper }}
 
-    ._user_heap_stack :
+    ._main_stack :
     {
         . = ALIGN(8);
         PROVIDE(end = .);
         PROVIDE(_end = .);
-        . = . + _Min_Heap_Size;
         . = . + _Min_Stack_Size;
         . = ALIGN(8);
     } >{{ kernel_region|upper }}
@@ -105,5 +104,4 @@ SECTIONS
 
 /* Main/interrupt stack. */
 __StackTop = ORIGIN({{ kernel_region|upper }}) + LENGTH({{ kernel_region|upper }});
-_Min_Heap_Size = {{ min_heap_size }};
 _Min_Stack_Size = {{ min_stack_size }};

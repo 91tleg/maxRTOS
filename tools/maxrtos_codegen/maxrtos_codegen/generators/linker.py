@@ -14,7 +14,6 @@ _TEMPLATE_DIR = pathlib.Path(__file__).parent.parent / "templates"
 def generate_linker_script(
     cfg: RtosConfig,
     config_path: str,
-    min_heap_size: int = 0x200,
     min_stack_size: int = 0x400,
 ) -> str:
     """Generate the linker script.
@@ -65,6 +64,5 @@ def generate_linker_script(
         memory=cfg.memory,
         stack_regions=stack_regions,
         kernel_region=kernel_region,
-        min_heap_size=hex(min_heap_size),
         min_stack_size=hex(min_stack_size),
     )
