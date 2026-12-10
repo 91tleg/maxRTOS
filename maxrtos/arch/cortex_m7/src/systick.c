@@ -1,10 +1,6 @@
 /**
  * @file systick.c
  * @brief Cortex-M7 SysTick integration.
- *
- * Connects the Cortex-M7 SysTick interrupt to the kernel tick handler
- * and requests a context switch when the scheduler selects a different
- * process.
  */
 
 #include <stdint.h>
@@ -38,15 +34,14 @@ void maxrtos_arch_systick( void )
 {
     maxrtos_process_id_t next_id;
 
-    if( ( s_frame_schedule != NULL ) &&
-        ( s_partition_table != NULL ) )
+    /* Ignore ticks until the scheduler starts. */
+    if( ( s_frame_schedule != NULL ) && ( s_partition_table != NULL ) &&
+        ( maxrtos_arch_get_next_pcb() != NULL ) )
     {
         maxrtos_status_t tick_status;
         maxrtos_process_id_t missed_id;
 
-        /* Deadline misses the previous tick detected. They are acted on here,
-         * before this tick's dispatch, so the dispatch sees the recovered
-         * state. (One tick of latency, and no stale selection.) */
+        /* Handle the last tick's deadline misses before dispatching. */
         while( maxrtos_kernel_take_deadline_miss( &missed_id ) == true )
         {
             maxrtos_process_control_block_t * missed_pcb;
@@ -61,17 +56,13 @@ void maxrtos_arch_systick( void )
         }
 
         tick_status = maxrtos_kernel_on_tick(
-            s_frame_schedule,
-            s_partition_table,
-            &next_id );
+            s_frame_schedule, s_partition_table, &next_id );
 
         if( ( tick_status == MAXRTOS_ERR_PARTITION_HALTED ) ||
             ( tick_status == MAXRTOS_ERR_QUEUE_EMPTY ) )
         {
-            /* The slot belongs to a halted partition, or to one with nothing
-             * READY (for example its only process is waiting for its next
-             * release). Do not let the previous slot's process keep running
-             * in it: park in idle. */
+            /* Idle, so the previous partition's process does not run in
+             * this slot. */
             if( maxrtos_arch_get_current_pcb() != maxrtos_arch_idle_pcb() )
             {
                 maxrtos_arch_set_next_pcb( maxrtos_arch_idle_pcb() );
@@ -86,8 +77,7 @@ void maxrtos_arch_systick( void )
             next_pcb = maxrtos_process_get( next_id );
             current_pcb = maxrtos_arch_get_current_pcb();
 
-            if( ( next_pcb != NULL ) &&
-                ( next_pcb != current_pcb ) )
+            if( ( next_pcb != NULL ) && ( next_pcb != current_pcb ) )
             {
                 maxrtos_arch_set_next_pcb( next_pcb );
                 maxrtos_arch_request_context_switch();
@@ -95,7 +85,7 @@ void maxrtos_arch_systick( void )
         }
         else
         {
-            /* Any other status leaves the running process as it is. */
+            /* Keep the running process. */
         }
     }
 }

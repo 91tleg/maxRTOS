@@ -219,6 +219,11 @@ maxrtos_status_t maxrtos_partition_set_process_priority(
         {
             status = MAXRTOS_ERR_INVALID_ARG;
         }
+        else if( pcb->priority == priority )
+        {
+            /* Keep its place in the queue. */
+            status = MAXRTOS_OK;
+        }
         else
         {
             maxrtos_scheduler_context_t * ctx;
