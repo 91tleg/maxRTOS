@@ -148,7 +148,7 @@ set_source_files_properties(
     ${QEMU_TESTS}/test_fpu_context.c ${QEMU_TESTS}/test_fpu_more.c
     ${QEMU_TESTS}/test_fpu_startup.c ${QEMU_TESTS}/test_stack_integrity.c
     ${QEMU_TESTS}/test_stack_halt.c ${QEMU_TESTS}/test_stack_slot.c
-    ${QEMU_TESTS}/test_stack_lazy.c
+    ${QEMU_TESTS}/test_stack_lazy.c ${QEMU_TESTS}/test_fpu_yield.c
     PROPERTIES
     COMPILE_OPTIONS "-mfpu=fpv5-d16;-mfloat-abi=softfp;-fno-lto")
 add_target_test(fpu_context
@@ -159,6 +159,9 @@ add_target_test(fpu_more
     CONFIG ${QEMU_TESTS}/module_fpu_system.json)
 add_target_test(fpu_startup
     SOURCE ${QEMU_TESTS}/test_fpu_startup.c)
+add_target_test(fpu_yield
+    SOURCE ${QEMU_TESTS}/test_fpu_yield.c
+    CONFIG ${QEMU_TESTS}/module_fpu.json)
 add_target_test(stack_halt
     SOURCE ${QEMU_TESTS}/test_stack_halt.c
     CONFIG ${QEMU_TESTS}/module_halt.json)

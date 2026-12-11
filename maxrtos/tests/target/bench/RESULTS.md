@@ -2,11 +2,11 @@
 
 NUCLEO-H753ZI, Cortex-M7, measured with the DWT cycle counter by
 `run_bench.py` (see [README.md](README.md) for what each latency covers).
-All partitions are privileged and the build is soft-float. Cycle counts are
-exact; microseconds are cycles divided by the core clock. The -O2 builds use
-link-time optimization (`-flto`), which is on by default above -O0;
-`--no-lto` turns it off. The kernel tables are sized to the module by the
-generated limits (`maxrtos_limits.h`).
+All partitions are privileged and the build is soft-float, so no switch saves
+FPU registers. Cycle counts are exact; microseconds are cycles divided by the
+core clock. The -O2 builds use link-time optimization (`-flto`), which is on by
+default above -O0; `--no-lto` turns it off. The kernel tables are sized to the
+module by the generated limits (`maxrtos_limits.h`).
 
 ## 480 MHz, -O2
 
@@ -20,10 +20,10 @@ Cycles (min / mean / max) and worst case in µs:
 
 | Latency | Caches on | max µs | Caches off | max µs |
 |---|---|---|---|---|
-| Yield to peer | 303 / 348 / 552 | 1.15 | 931 / 1,050 / 1,215 | 2.53 |
-| Tick, partition switch | 464 / 622 / 1,513 | 3.15 | 1,586 / 2,043 / 5,042 | 10.50 |
-| Queue send to receiver resumes | 869 / 870 / 1,855 | 3.86 | 3,067 / 3,068 / 4,705 | 9.80 |
-| Mutex unlock to waiter resumes | 846 / 846 / 995 | 2.07 | 2,855 / 2,861 / 2,867 | 5.97 |
+| Yield to peer | 178 / 191 / 454 | 0.95 | 496 / 510 / 631 | 1.31 |
+| Tick, partition switch | 516 / 655 / 1,362 | 2.84 | 1,929 / 2,455 / 4,533 | 9.44 |
+| Queue send to receiver resumes | 645 / 646 / 1,733 | 3.61 | 2,025 / 2,032 / 3,389 | 7.06 |
+| Mutex unlock to waiter resumes | 565 / 570 / 805 | 1.68 | 1,733 / 1,733 / 1,733 | 3.61 |
 
 Measurement overhead is 1 cycle. The handoff rows include the send or unlock
 plus the yield, not only the wake-up.
@@ -34,24 +34,26 @@ Cycles (min / mean / max):
 
 | Latency | -O0, caches on | -O2, caches on | -O0, caches off | -O2, caches off |
 |---|---|---|---|---|
-| Yield to peer | 1,651 / 1,658 / 1,860 | 290 / 341 / 511 | 3,436 / 3,443 / 3,465 | 709 / 862 / 1,032 |
-| Tick, partition switch | 1,868 / 2,328 / 5,478 | 462 / 623 / 1,446 | 3,914 / 5,169 / 11,370 | 1,319 / 1,786 / 4,215 |
-| Queue send to receiver resumes | 3,463 / 3,492 / 4,483 | 873 / 873 / 1,633 | 7,145 / 7,156 / 8,637 | 2,409 / 2,422 / 3,742 |
-| Mutex unlock to waiter resumes | 4,078 / 4,139 / 4,266 | 850 / 850 / 962 | 8,242 / 8,243 / 8,255 | 2,231 / 2,241 / 2,244 |
+| Yield to peer | 488 / 519 / 689 | 177 / 178 / 356 | 1,043 / 1,108 / 1,155 | 383 / 391 / 518 |
+| Tick, partition switch | 1,626 / 2,112 / 4,509 | 522 / 616 / 1,300 | 3,868 / 4,512 / 9,379 | 1,535 / 1,741 / 3,720 |
+| Queue send to receiver resumes | 2,403 / 2,467 / 3,467 | 649 / 650 / 1,493 | 4,988 / 5,002 / 6,365 | 1,734 / 1,749 / 2,902 |
+| Mutex unlock to waiter resumes | 2,872 / 2,920 / 3,093 | 570 / 570 / 701 | 5,885 / 5,898 / 5,902 | 1,479 / 1,479 / 1,482 |
 
-Measurement overhead is 1 cycle at -O2 and 18 to 68 cycles at -O0.
+Measurement overhead is 1 cycle at -O2, and 36 (caches on) or 54 (caches off)
+cycles at -O0.
 
 ## Observations
 
-- With caches on, cycle counts at 480 MHz match those at 64 MHz (yield mean
-  348 cycles at 480 MHz and 341 at 64 MHz, -O2), so the speedup is the clock
-  ratio: 5.3 µs to 0.73 µs.
-- With caches off, flash wait states raise the cycle counts at 480 MHz
-  (yield mean 862 to 1,050 cycles).
+- With caches on, cycle counts at 480 MHz are close to those at 64 MHz (yield
+  mean 191 and 178, mutex handoff mean 570 at both, -O2), so most of the
+  speedup is the clock ratio. The yield takes 2.8 µs at 64 MHz and 0.40 µs at
+  480 MHz.
+- With caches off, cycle counts are higher at 480 MHz than at 64 MHz (yield
+  mean 510 and 391).
 - Processes are not time sliced, so a tick inside a partition's window
   switches nothing; the only tick latency is the switch to another partition,
   which includes reprogramming the MPU regions.
-- The partition-switch tick maximum is above the mean (1,513 against 622
+- The partition-switch tick maximum is above the mean (1,362 against 655
   cycles with caches on).
 
 ## Comparison with FreeRTOS V11.1.0
@@ -73,42 +75,42 @@ Cycles, mean / max:
 | Latency | MAXRTOS | FreeRTOS plain | FreeRTOS MPU |
 |---|---|---|---|
 | **Caches on** | | | |
-| Yield to peer | 348 / 552 | 173 / 205 | 338 / 394 |
-| Queue send to receiver resumes | 870 / 1,855 | 521 / 907 | 954 / 1,501 |
-| Mutex unlock to waiter resumes | 846 / 995 | 516 / 895 | 882 / 1,416 |
+| Yield to peer | 191 / 454 | 173 / 205 | 338 / 394 |
+| Queue send to receiver resumes | 646 / 1,733 | 521 / 907 | 954 / 1,501 |
+| Mutex unlock to waiter resumes | 570 / 805 | 516 / 895 | 882 / 1,416 |
 | **Caches off** | | | |
-| Yield to peer | 1,050 / 1,215 | 462 / 496 | 703 / 820 |
-| Queue send to receiver resumes | 3,068 / 4,705 | 1,779 / 3,201 | 3,009 / 3,337 |
-| Mutex unlock to waiter resumes | 2,861 / 2,867 | 1,651 / 3,054 | 2,755 / 4,966 |
+| Yield to peer | 510 / 631 | 462 / 496 | 703 / 820 |
+| Queue send to receiver resumes | 2,032 / 3,389 | 1,779 / 3,201 | 3,009 / 3,337 |
+| Mutex unlock to waiter resumes | 1,733 / 1,733 | 1,651 / 3,054 | 2,755 / 4,966 |
 
 MAXRTOS cycles divided by FreeRTOS MPU cycles:
 
 | Latency | Caches on, mean | Caches on, max | Caches off, mean | Caches off, max |
 |---|---|---|---|---|
-| Yield | 1.0x | 1.4x | 1.5x | 1.5x |
-| Queue handoff | 0.9x | 1.2x | 1.0x | 1.4x |
-| Mutex handoff | 1.0x | 0.7x | 1.0x | 0.6x |
+| Yield | 0.6x | 1.2x | 0.7x | 0.8x |
+| Queue handoff | 0.7x | 1.2x | 0.7x | 1.0x |
+| Mutex handoff | 0.6x | 0.6x | 0.6x | 0.3x |
 
 Image size (bytes, whole firmware):
 
 | | text | data | bss |
 |---|---|---|---|
-| MAXRTOS bench | 12,032 | 24 | 7,960 |
+| MAXRTOS bench | 18,000 | 24 | 10,144 |
 | FreeRTOS plain | 10,032 | 24 | 12,752 |
 | FreeRTOS MPU | 15,060 | 952 | 23,512 |
 
 Observations:
 
-- The yield mean equals FreeRTOS MPU's with caches on (1.0x; the maximum is
-  1.4x) and is 1.5x with caches off. The queue and mutex handoff means are
-  within 10% of it. Against the plain port MAXRTOS is slower on the yield (2.0x
-  with caches on, 2.3x with caches off) and on the handoffs (1.6x to 1.7x).
+- Against FreeRTOS MPU, the MAXRTOS means are 0.6x to 0.7x. With caches on,
+  the yield and queue handoff maxima are 1.2x.
+- Against the plain port, the MAXRTOS means are higher: 10% on the yield, 14%
+  to 24% on the queue handoff and 5% to 10% on the mutex handoff. With caches
+  on, the yield maximum is 2.2x and the queue handoff maximum 1.9x.
 - The MPU roughly doubles FreeRTOS's yield (173 to 338 cycles with caches
   on) and adds about 370 to 430 cycles to the queue and mutex handoffs.
-- The MAXRTOS bench image (with LTO) is about 20% larger in flash than
-  FreeRTOS plain and about 20% smaller than FreeRTOS MPU. The bss figures
-  are not comparable: the task stacks (1 KB in the FreeRTOS builds, 512 B
-  here) and the kernel tables are sized differently.
+- The MAXRTOS bench image (with LTO) is about 80% larger in flash than
+  FreeRTOS plain and about 20% larger than FreeRTOS MPU. The bss figures
+  are not comparable: the two kernels size their static tables differently.
 
 ## FreeRTOS with and without LTO
 
@@ -134,8 +136,8 @@ LTO drops them. Mean / max cycles, one 15 s run each:
   342 MPU).
 - It moves the caches-on handoff means by between -13% and +5%, and the
   caches-off yield by -5% (plain) and -7% (MPU).
-- With LTO on both sides, the MAXRTOS yield with caches on takes about the
-  same cycles as the FreeRTOS MPU yield (348 against 342).
+- With LTO on both sides, the MAXRTOS yield with caches on takes 191 cycles,
+  against 174 for FreeRTOS plain and 342 for FreeRTOS MPU.
 
 Limits:
 

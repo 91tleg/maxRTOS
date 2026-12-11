@@ -10,6 +10,8 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
+#include "maxrtos/arch/cortex_m7/fault_handlers.h"
+#include "maxrtos/kernel/yield.h"
 
 #define MAXRTOS_SCB_ICSR ( *( volatile uint32_t * ) 0xE000ED04UL )
 
@@ -63,30 +65,29 @@ _Static_assert(
         stack_size ) == 8U,
     "context_switch.S expects stack_size at offset 8" );
 
-/* Every process has the same saved context, in words from its stack pointer:
- *
- *    0-15   s16-s31, saved by the PendSV handler
- *   16-23   r4-r11, saved by the PendSV handler
- *   24-31   r0-r3, r12, lr, pc, xPSR  } the extended exception frame the
- *   32-47   s0-s15                    } hardware stacks for a process that
- *   48      FPSCR                     } can use the FPU, which is every one
- *   49      reserved                  }
- *
- * A new context is all zeros, so FPU values never leak between processes. */
-#define MAXRTOS_INITIAL_FRAME_WORDS ( 50U )
+/* A new process has no FPU state, so its saved context (context.inc) is, in
+ * words from its stack pointer: r4-r11, EXC_RETURN and a basic frame. */
+#define MAXRTOS_INITIAL_FRAME_WORDS ( 17U )
 
-#define MAXRTOS_FRAME_R0   ( 24U )
-#define MAXRTOS_FRAME_LR   ( 29U )
-#define MAXRTOS_FRAME_PC   ( 30U )
-#define MAXRTOS_FRAME_XPSR ( 31U )
+#define MAXRTOS_FRAME_EXC_RETURN ( 8U )
+#define MAXRTOS_FRAME_R0         ( 9U )
+#define MAXRTOS_FRAME_LR         ( 14U )
+#define MAXRTOS_FRAME_PC         ( 15U )
+#define MAXRTOS_FRAME_XPSR       ( 16U )
+
+/* With FPU state, r0 is above s16-s31. */
+#define MAXRTOS_FPU_SAVED_WORDS ( 16U )
+
+/* Return to Thread mode on PSP with a basic frame. */
+#define MAXRTOS_EXC_RETURN_BASIC  ( 0xFFFFFFFDUL )
+#define MAXRTOS_EXC_RETURN_NO_FPU ( 0x10UL )
 
 #define MAXRTOS_ARCH_STACK_ALIGNMENT ( 8U )
 
-/* Room for the initial context only. The code generator requires more
- * (MIN_STACK_SIZE in schema.py). */
+/* Room for the context of a process with FPU state. The code generator
+ * requires more (MIN_STACK_SIZE in schema.py). */
 #define MAXRTOS_ARCH_MIN_STACK_SIZE                                            \
-    ( ( MAXRTOS_INITIAL_FRAME_WORDS * sizeof( uint32_t ) ) +                   \
-      ( MAXRTOS_ARCH_STACK_ALIGNMENT - 1U ) )
+    ( ( 50U * sizeof( uint32_t ) ) + ( MAXRTOS_ARCH_STACK_ALIGNMENT - 1U ) )
 
 static void maxrtos_arch_process_return_trap( void )
 {
@@ -123,6 +124,7 @@ maxrtos_status_t maxrtos_arch_init_stack(
             sp[ i ] = 0UL;
         }
 
+        sp[ MAXRTOS_FRAME_EXC_RETURN ] = MAXRTOS_EXC_RETURN_BASIC;
         sp[ MAXRTOS_FRAME_R0 ] = ( uint32_t ) ( uintptr_t ) pcb->entry_arg;
         sp[ MAXRTOS_FRAME_LR ] =
             ( uint32_t ) ( uintptr_t ) maxrtos_arch_process_return_trap;
@@ -200,10 +202,35 @@ static void maxrtos_arch_apply_resume_result(
 
         /* r0 of the saved frame is what the SVC wrapper returns. */
         frame = ( uint32_t * ) pcb->stack_pointer;
-        frame[ MAXRTOS_FRAME_R0 ] = ( uint32_t ) pcb->ipc_result;
+        if( ( frame[ MAXRTOS_FRAME_EXC_RETURN ] & MAXRTOS_EXC_RETURN_NO_FPU ) !=
+            0U )
+        {
+            frame[ MAXRTOS_FRAME_R0 ] = ( uint32_t ) pcb->ipc_result;
+        }
+        else
+        {
+            frame[ MAXRTOS_FRAME_R0 + MAXRTOS_FPU_SAVED_WORDS ] =
+                ( uint32_t ) pcb->ipc_result;
+        }
 
         pcb->ipc_result_pending = false;
     }
+}
+
+/* flatten: one function, and one register save, on the yield path. */
+__attribute__( ( flatten ) ) maxrtos_process_control_block_t *
+maxrtos_arch_yield( maxrtos_process_control_block_t * current )
+{
+    maxrtos_process_control_block_t * const next =
+        maxrtos_kernel_yield( maxrtos_arch_get_partition_table(), current );
+
+    if( next != NULL )
+    {
+        maxrtos_arch_apply_resume_result( next );
+        g_maxrtos_next_pcb = next;
+    }
+
+    return next;
 }
 
 maxrtos_status_t maxrtos_arch_prepare_next_pcb(

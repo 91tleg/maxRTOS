@@ -1,39 +1,72 @@
 /**
  * @file yield.c
- * @brief Implementation of kernel-level voluntary process yield control logic.
+ * @brief Voluntary yield.
  *
- * Implements architecture-independent logic for voluntary yield processing.
- * Handles invokes partition dispatch selection, and calculates context
- * switch flags.
+ * On every context switch path, so it works on the ready queues directly
+ * rather than going through the dispatcher.
  */
 
+#include <stddef.h>
+
 #include "maxrtos/kernel/yield.h"
-#include "maxrtos/kernel/partition.h"
+#include "maxrtos/kernel/scheduler.h"
 
-maxrtos_status_t maxrtos_kernel_yield(
-    maxrtos_partition_table_t * table,
-    maxrtos_partition_id_t partition_id,
-    maxrtos_process_id_t current_id,
-    maxrtos_process_id_t * out_next_id,
-    bool * out_switch_needed )
+/* Out of line, to keep the common case short. */
+__attribute__( ( noinline ) ) static void yield_to_higher(
+    maxrtos_scheduler_context_t * ctx,
+    uint32_t priority,
+    maxrtos_process_control_block_t const * current )
 {
-    maxrtos_status_t status;
+    maxrtos_scheduler_pop( ctx, priority );
 
-    status = MAXRTOS_ERR_INVALID_ARG;
+    /* Cannot fail: a running process has room in its queue. */
+    ( void ) maxrtos_scheduler_enqueue( ctx, current->id, current->priority );
+}
 
-    if( ( table != NULL ) && ( out_next_id != NULL ) &&
-        ( out_switch_needed != NULL ) )
+maxrtos_process_control_block_t * maxrtos_kernel_yield(
+    maxrtos_partition_table_t * table,
+    maxrtos_process_control_block_t * current )
+{
+    maxrtos_process_control_block_t * next = NULL;
+
+    if( ( current->state == MAXRTOS_PROCESS_STATE_RUNNING ) &&
+        !table->halted[ current->partition_id ] )
     {
-        maxrtos_process_id_t next_id;
+        maxrtos_scheduler_context_t * const ctx =
+            &table->scheduler_ctx[ current->partition_id ];
 
-        status = maxrtos_partition_yield( table, partition_id, &next_id );
-
-        if( status == MAXRTOS_OK )
+        if( ctx->ready_mask != 0U )
         {
-            *out_next_id = next_id;
-            *out_switch_needed = ( next_id != current_id );
+            uint32_t const best =
+                maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
+            maxrtos_ready_queue_t * const queue = &ctx->queues[ best ];
+            maxrtos_process_id_t const id = queue->items[ queue->head ];
+            maxrtos_process_control_block_t * const candidate =
+                maxrtos_process_get( id );
+
+            if( ( best <= current->priority ) && ( candidate != NULL ) &&
+                ( candidate->state == MAXRTOS_PROCESS_STATE_READY ) )
+            {
+                if( best == current->priority )
+                {
+                    /* Peers taking turns: the queue keeps its length. */
+                    queue->items[ maxrtos_scheduler_queue_tail( queue ) ] =
+                        current->id;
+                    queue->head =
+                        ( queue->head + 1U ) % MAXRTOS_MAX_READY_PER_PRIORITY;
+                }
+                else
+                {
+                    yield_to_higher( ctx, best, current );
+                }
+
+                current->state = MAXRTOS_PROCESS_STATE_READY;
+                candidate->state = MAXRTOS_PROCESS_STATE_RUNNING;
+                table->current_id[ current->partition_id ] = id;
+                next = candidate;
+            }
         }
     }
 
-    return status;
+    return next;
 }
