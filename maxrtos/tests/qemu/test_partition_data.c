@@ -39,7 +39,7 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -53,7 +53,7 @@ static void control_aux( void * arg )
     {
         while( s_control_value != CONTROL_VALUE )
         {
-            maxrtos_yield();
+            ( void ) maxrtos_timed_wait( 0 );
         }
 
         EMU_RES[ C_PEER_SAW ] = s_control_value;
@@ -83,7 +83,7 @@ static void control_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -96,7 +96,7 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

@@ -25,17 +25,12 @@
 #include "maxrtos/sampling_port.h"
 #include "maxrtos/scheduler.h"
 #include "maxrtos/timing.h"
-#include "maxrtos/yield.h"
 
 #define SIM_MAX_CTX    ( MAXRTOS_MAX_PROCESSES + 2U ) /* + idle + spare */
 #define SIM_MAX_MAPS   ( 8U )
 #define SIM_MAX_FAULTS ( 32U )
 #define SIM_HOST_STACK ( 256U * 1024U )
 #define SIM_MIN_STACK  ( 32U * 1024U )
-
-/* ------------------------------------------------------------------------ */
-/* Contexts and the baton                                                    */
-/* ------------------------------------------------------------------------ */
 
 typedef struct sim_ctx
 {
@@ -99,10 +94,6 @@ static sim_fault_injection_t s_faults[ SIM_MAX_FAULTS ];
 static int16_t s_partition_log[ SIM_MAX_TICKS ];
 static int16_t s_process_log[ SIM_MAX_TICKS ];
 
-/* ------------------------------------------------------------------------ */
-/* Baton passing                                                             */
-/* ------------------------------------------------------------------------ */
-
 static sim_ctx_t * ctx_for_pcb( maxrtos_process_control_block_t const * pcb )
 {
     unsigned i;
@@ -136,7 +127,6 @@ static sim_ctx_t * ctx_alloc( maxrtos_process_control_block_t * pcb )
     return ctx;
 }
 
-/* Block the calling thread until it holds the baton again. */
 static void ctx_wait( sim_ctx_t * self )
 {
     while( ( s_running != self ) && !s_shutdown )
@@ -181,7 +171,7 @@ static void * ctx_main( void * argument )
     pcb = ctx->pcb;
     pcb->entry( pcb->entry_arg );
 
-    /* Entry functions must not return (the target traps this). */
+    /* The target traps this. */
     sim_report_model_violation( "process entry function returned" );
     sim_port_halt();
 
@@ -197,8 +187,7 @@ static void ctx_start_thread( sim_ctx_t * ctx )
 
     ( void ) pthread_attr_init( &attr );
 
-    /* Prefer the process's own (mapped) stack, so its locals live inside
-     * its partition's memory domain as they do on the target. */
+    /* The process's stack, so its locals are in its domain as on the target. */
     if( ( pcb->stack_base != NULL ) && ( pcb->stack_size >= SIM_MIN_STACK ) &&
         ( sim_ptr_to_uaddr( pcb->stack_base ) != 0U ) )
     {
@@ -233,10 +222,6 @@ static void baton_transfer(
     ( void ) pthread_cond_signal( &to->wake );
     ctx_wait( self );
 }
-
-/* ------------------------------------------------------------------------ */
-/* Halt                                                                      */
-/* ------------------------------------------------------------------------ */
 
 static void record_halt( char const * reason )
 {
@@ -296,10 +281,6 @@ uint32_t sim_model_violations( void )
 {
     return s_model_violations;
 }
-
-/* ------------------------------------------------------------------------ */
-/* Virtual memory                                                            */
-/* ------------------------------------------------------------------------ */
 
 void * sim_mem_map(
     char const * name,
@@ -366,10 +347,6 @@ void * sim_uaddr_to_ptr( uint32_t address )
     return sim_mem_ptr( address, 1U );
 }
 
-/* ------------------------------------------------------------------------ */
-/* Architecture interface (what context_switch.c/.S provide on the target)   */
-/* ------------------------------------------------------------------------ */
-
 maxrtos_status_t maxrtos_arch_init_stack(
     maxrtos_process_control_block_t * pcb )
 {
@@ -382,8 +359,7 @@ maxrtos_status_t maxrtos_arch_init_stack(
 
         if( ctx != NULL )
         {
-            /* A context that has already run re-enters its entry function
-             * with a fresh frame the next time it is restored. */
+            /* A context that already ran starts over. */
             if( ctx->created )
             {
                 ctx->restart = true;
@@ -432,8 +408,7 @@ void maxrtos_arch_context_switch_init( void )
 static void maxrtos_arch_apply_resume_result(
     maxrtos_process_control_block_t * pcb )
 {
-    /* On the target this writes r0 of the saved exception frame; here the
-     * value is parked with the context and returned by its system call. */
+    /* On the target this is r0 of the saved frame. */
     if( ( pcb != NULL ) && pcb->ipc_result_pending )
     {
         sim_ctx_t * ctx = ctx_for_pcb( pcb );
@@ -466,9 +441,7 @@ static bool current_is_privileged( void )
            maxrtos_arch_partition_is_privileged( pcb->partition_id );
 }
 
-/* PendSV, first half: choose and publish the next context, exactly as the
- * handler does before it restores it. Returns the context to run, or NULL
- * if the running context continues. Does not hand over the CPU. */
+/* First half of PendSV: pick the next context, or NULL to keep this one. */
 static sim_ctx_t * pendsv_select( void )
 {
     maxrtos_process_control_block_t * next;
@@ -510,11 +483,8 @@ static sim_ctx_t * pendsv_select( void )
 
 static void log_current( uint32_t tick );
 
-/* The return from an exception on the running context: run the PendSV it
- * left pending. If `tick_boundary`, this is the end of a SysTick and the
- * observation log and the run limit apply.
- *
- * Returns when the calling context is running again. */
+/* Run any pended PendSV. At a tick boundary, also log and check the run
+ * limit. */
 static void exception_return( bool tick_boundary )
 {
     sim_ctx_t * self = s_running;
@@ -526,8 +496,7 @@ static void exception_return( bool tick_boundary )
 
         if( s_ticks >= s_stop_tick )
         {
-            /* Hand the CPU to the bench. sim_run() later resumes whichever
-             * context is now current, which is `to` if a switch was made. */
+            /* sim_run() resumes the current context later. */
             s_running = &s_bench;
             ( void ) pthread_cond_signal( &s_bench.wake );
             ctx_wait( self );
@@ -540,10 +509,6 @@ static void exception_return( bool tick_boundary )
         baton_transfer( to, self );
     }
 }
-
-/* ------------------------------------------------------------------------ */
-/* Time, SysTick and exceptions                                              */
-/* ------------------------------------------------------------------------ */
 
 static void log_current( uint32_t tick )
 {
@@ -602,7 +567,7 @@ void sim_cpu_work( uint32_t cycles )
 
 void sim_port_wfi( void )
 {
-    /* Sleep until the next interrupt: time jumps to the next SysTick. */
+    /* Jump to the next SysTick. */
     sim_cpu_work( ( uint32_t ) ( s_next_tick_cycle - s_cycles ) );
 }
 
@@ -658,10 +623,6 @@ uint32_t sim_context_switches( void )
     return s_switches;
 }
 
-/* ------------------------------------------------------------------------ */
-/* Memory access and system calls made by simulated code                     */
-/* ------------------------------------------------------------------------ */
-
 bool sim_write32(
     uint32_t address,
     uint32_t value )
@@ -716,9 +677,7 @@ bool sim_read32(
     return true;
 }
 
-/* Execute an SVC as the exception would: with the registers stacked in
- * frame (r0-r3, r12, ...), enter the production dispatcher, then run the
- * PendSV it may have requested. */
+/* An SVC: dispatch with the stacked registers, then any pended PendSV. */
 static uint32_t sim_svc_frame(
     uint8_t number,
     uint32_t * frame )
@@ -758,7 +717,7 @@ static uint32_t sim_svc(
     return sim_svc_frame( number, frame );
 }
 
-/* A call whose last argument is a 64-bit timeout, passed in r3 and r12. */
+/* The 64-bit timeout goes in r3 and r12. */
 static maxrtos_status_t sim_svc_timeout(
     uint8_t number,
     uint32_t r0,
@@ -784,12 +743,23 @@ maxrtos_status_t maxrtos_periodic_wait( void )
 
 maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay )
 {
-    return ( maxrtos_status_t ) sim_svc(
-        MAXRTOS_SVC_TIMED_WAIT,
-        ( uint32_t ) delay,
-        ( uint32_t ) ( ( uint64_t ) delay >> 32U ),
-        0U,
-        0U );
+    maxrtos_status_t status = MAXRTOS_OK;
+
+    if( delay == 0 )
+    {
+        ( void ) sim_svc( MAXRTOS_SVC_YIELD, 0U, 0U, 0U, 0U );
+    }
+    else
+    {
+        status = ( maxrtos_status_t ) sim_svc(
+            MAXRTOS_SVC_TIMED_WAIT,
+            ( uint32_t ) delay,
+            ( uint32_t ) ( ( uint64_t ) delay >> 32U ),
+            0U,
+            0U );
+    }
+
+    return status;
 }
 
 maxrtos_time_t maxrtos_get_time( void )
@@ -798,11 +768,6 @@ maxrtos_time_t maxrtos_get_time( void )
     uint32_t const low = sim_svc_frame( MAXRTOS_SVC_TIME_GET, frame );
 
     return ( maxrtos_time_t ) ( ( ( uint64_t ) frame[ 1 ] << 32U ) | low );
-}
-
-void maxrtos_yield( void )
-{
-    ( void ) sim_svc( MAXRTOS_SVC_YIELD, 0U, 0U, 0U, 0U );
 }
 
 maxrtos_status_t sim_queue_send_raw(
@@ -894,10 +859,6 @@ maxrtos_status_t maxrtos_sampling_port_read(
         port, sim_ptr_to_uaddr( out_message ), ( uint32_t ) buffer_size );
 }
 
-/* ------------------------------------------------------------------------ */
-/* Scheduler start and run control                                           */
-/* ------------------------------------------------------------------------ */
-
 void maxrtos_arch_start_first_process( maxrtos_process_control_block_t * pcb )
 {
     g_maxrtos_current_pcb = NULL;
@@ -907,8 +868,7 @@ void maxrtos_arch_start_first_process( maxrtos_process_control_block_t * pcb )
     s_started = true;
     s_running = &s_bench;
 
-    /* Tick 0 is the scheduler start: the first process is chosen for the
-     * period that follows it. */
+    /* Tick 0 is the scheduler start. */
     s_partition_log[ 0 ] = ( int16_t ) pcb->partition_id;
     s_process_log[ 0 ] = ( int16_t ) pcb->id;
 

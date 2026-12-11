@@ -12,6 +12,7 @@
 #include "maxrtos/status.h"
 #include "maxrtos/config.h"
 #include "maxrtos/types.h"
+#include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/scheduler.h"
 
 /**
@@ -57,6 +58,17 @@ maxrtos_status_t maxrtos_partition_yield(
     maxrtos_partition_table_t * table,
     maxrtos_partition_id_t partition_id,
     maxrtos_process_id_t * out_next_id );
+
+/**
+ * @brief The fast yield, for the context switch path.
+ *
+ * @return The process to switch to, or NULL if @p current keeps the CPU.
+ *
+ * @pre table and current are not NULL. Not checked.
+ */
+maxrtos_process_control_block_t * maxrtos_partition_yield_current(
+    maxrtos_partition_table_t * table,
+    maxrtos_process_control_block_t * current );
 
 /**
  * @brief Block the running process and dispatch its replacement.

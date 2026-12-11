@@ -8,7 +8,6 @@ add_library(maxrtos_arch_cortex_m7 STATIC
     src/mpu.c
     src/mpu_hw.c
     src/systick.c
-    src/yield.c
     src/timing.c
     src/svc.c
     src/svc.S

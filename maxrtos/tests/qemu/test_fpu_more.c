@@ -1,21 +1,12 @@
 /**
  * @file test_fpu_more.c
- * @brief More ways the FPU state is switched: in a privileged system
- *        partition, across timed waits, and a process that gives up the FPU.
+ * @brief FPU switching with a privileged partition and timed waits.
  *
- * The control partition is a system partition (privileged); the application
- * partition is not.
- *
- * - control_main (privileged) holds a pattern across timed waits that tick
- *   wakes.
- * - control_aux (privileged) starts by using the FPU, giving up the state by
- *   clearing CONTROL.FPCA, which only privileged code can, and spinning past
- *   the end of its slot: it is switched like a process that never used the
- *   FPU. It then becomes a worker that yields.
- * - application_main holds a pattern across long loops the slot end
- *   interrupts and yields.
- * - application_aux waits a while, then makes its first FPU instruction: the
- *   registers must hold zero, whatever the others left in them.
+ * - control_main (privileged): holds a pattern across timed waits.
+ * - control_aux (privileged): uses the FPU, clears CONTROL.FPCA, spins past its
+ *   slot, then yields.
+ * - application_main: holds a pattern across long loops and yields.
+ * - application_aux: must read zeros on its first FPU use.
  *
  * No process may be restarted.
  */
@@ -74,14 +65,14 @@ static void worker(
         switch( wait_kind )
         {
             case 0U:
-                maxrtos_yield();
+                ( void ) maxrtos_timed_wait( 0 );
                 break;
             case 1U:
                 status = maxrtos_timed_wait( EMU_TICKS( 1U + ( n % 3U ) ) );
                 break;
             default:
                 fp_spin_ticks( 1U + ( n % 2U ) );
-                maxrtos_yield();
+                ( void ) maxrtos_timed_wait( 0 );
                 break;
         }
 
@@ -145,8 +136,7 @@ static void application_aux( void * arg )
 
     ( void ) maxrtos_timed_wait( EMU_TICKS( 9U ) );
 
-    /* The first FPU instruction of this process, long after the others began
-     * to fill the registers. */
+    /* First FPU use, after the others filled the registers. */
     fp_check_zero( R_FIRST_ERR_WHO, R_D_LEAKS, 4U );
 
     worker( 4U, R_D_ENTRIES, R_D_ITER, R_D_ERR, 1U );

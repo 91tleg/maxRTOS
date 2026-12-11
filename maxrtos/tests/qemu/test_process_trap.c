@@ -39,7 +39,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -50,7 +50,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

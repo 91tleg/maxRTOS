@@ -1,13 +1,7 @@
 /**
  * @file test_queue_port_ipc.c
- * @brief Queuing ports through the real SVC / PendSV path.
- *
- * Covers: blocking receive woken by a sender in the same partition and in
- * another partition; timed receive expiry; blocked sender admitted when a
- * receiver frees a slot, with FIFO order preserved; and rejection of
- * hostile pointers (kernel memory as message/buffer), and refusal of IDs
- * that name no port and of partitions and directions the port does not
- * allow.
+ * @brief Queuing ports: blocking, timeouts, FIFO order and rejected
+ *        calls.
  */
 
 #include "harness.h"
@@ -48,12 +42,11 @@ static void yield_times( uint32_t n )
 {
     while( n-- > 0U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* Runs S1 (blocking receive, woken from the same partition), S3 (timed
- * receive that nobody satisfies) and the consumer half of S5/S6. */
+/* S1, S3 and the receiving side of S5/S6. */
 static void control_main( void * arg )
 {
     uint32_t v = 0U;
@@ -75,16 +68,16 @@ static void control_main( void * arg )
     while( ( EMU_RES[ R_S4_DONE ] == 0U ) ||
            ( maxrtos_queue_port_count( QA ) != 4U ) )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
-    /* Frees a slot, which admits the sender blocked on the full queue. */
+    /* Admits the blocked sender. */
     ( void ) maxrtos_queue_port_receive( QA, &v, sizeof( v ), 0U );
     EMU_RES[ R_S5_FIRST ] = v;
 
     while( EMU_RES[ R_S5_DONE ] == 0U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     EMU_RES[ R_S6_COUNT ] = ( uint32_t ) maxrtos_queue_port_count( QA );
@@ -100,12 +93,11 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* Sends the S1 and S2 messages, probes hostile pointers (S4), then fills
- * the queue and blocks on a full send (S5). */
+/* Sends S1 and S2, passes bad pointers (S4), then blocks when full (S5). */
 static void control_aux( void * arg )
 {
     uint32_t m;
@@ -124,7 +116,7 @@ static void control_aux( void * arg )
 
     while( EMU_RES[ R_S3_DONE ] == 0U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     m = 1U;
@@ -136,7 +128,7 @@ static void control_aux( void * arg )
         ( uint32_t ) maxrtos_queue_port_receive(
             QA, ( void * ) EMU_KERNEL_ADDRESS, sizeof( m ), 0U );
 
-    /* An address is not a port: the ID must name one of the module's ports. */
+    /* An address is not a port ID. */
     EMU_RES[ R_S4_SEND_BAD_PORT ] = ( uint32_t ) maxrtos_queue_port_send(
         ( maxrtos_queue_port_id_t ) ( uint32_t ) EMU_KERNEL_ADDRESS,
         &m,
@@ -145,7 +137,7 @@ static void control_aux( void * arg )
     EMU_RES[ R_S4_COUNT_BAD_PORT ] = ( uint32_t ) maxrtos_queue_port_count(
         ( maxrtos_queue_port_id_t ) ( uint32_t ) EMU_KERNEL_ADDRESS );
 
-    /* The control partition only sends on QC: it may not receive from it. */
+    /* control only sends on QC. */
     EMU_RES[ R_S4_RECEIVE_ON_SEND_ONLY ] =
         ( uint32_t ) maxrtos_queue_port_receive( QC, &m, sizeof( m ), 0U );
     EMU_RES[ R_S4_DONE ] = 1U;
@@ -168,12 +160,11 @@ static void control_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* S2: blocking receive in the application partition, woken by a sender in
- * the control partition. */
+/* S2: woken from the other partition. */
 static void application_main( void * arg )
 {
     uint32_t v = 0U;
@@ -187,13 +178,11 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* Gives application_main a peer to run while it is blocked, and checks what
- * the application partition may not do: it is not on QA, and it only
- * receives on QC. */
+/* Also tries the ports this partition may not use. */
 static void application_aux( void * arg )
 {
     uint32_t m;
@@ -211,7 +200,7 @@ static void application_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

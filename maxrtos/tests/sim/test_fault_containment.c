@@ -1,28 +1,7 @@
 /**
  * @file test_fault_containment.c
- * @brief Faults are contained by the health monitor's per-partition
- *        policy, through the production fault-recovery path.
- *
- * Faults are real exceptions on the virtual target: a process that touches
- * memory it may not is stopped by the MPU model, an injected fault is taken
- * on whatever context is running, and both go through the production
- * classification-to-recovery code (maxrtos_arch_handle_fault).
- *
- * Verifies
- * - RESTART_PROCESS: the faulting process is restarted at its
- *   entry point; every other process and the schedule are
- *   unaffected.
- * - HALT_PARTITION: the partition, including its healthy peers,
- *   never runs again; its slots idle; other partitions keep their
- *   exact timing.
- * - Each partition applies its own policy.
- * - Every fault class is handled according to its own policy.
- * - Repeated faults (a fault storm) leave the system sound.
- * - An asynchronous fault is charged to the partition that was
- *   running when it occurred.
- * - A fault with no health monitor installed stops the CPU
- *   instead of continuing with unknown state.
- * - Peers waiting on a faulted process are not stranded.
+ * @brief The health monitor keeps a fault inside its process or
+ *        partition.
  */
 
 #include "sim_system.h"
@@ -30,7 +9,7 @@
 
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/queue_port.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define KERNEL_WORD ( SIM_KERNEL_GUARD )
 
@@ -40,7 +19,6 @@ static volatile uint32_t s_fault_tick[ SIM_MAX_PARTITIONS ];
 static volatile uint32_t s_progress[ 8 ];
 static volatile maxrtos_fault_type_t s_fault_type;
 
-/* A process that faults every time it starts. */
 static void faulter( uint32_t partition )
 {
     s_attempts[ partition ]++;
@@ -64,7 +42,7 @@ static void faulter( uint32_t partition )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -87,7 +65,7 @@ static void faulter_1( void * arg )
         {                                                                      \
             s_progress[ n_ ]++;                                                \
             sim_cpu_work( 100U );                                              \
-            maxrtos_yield();                                                   \
+            ( void ) maxrtos_timed_wait( 0 );                                  \
         }                                                                      \
     }
 
@@ -115,8 +93,7 @@ static void reset( void )
     s_fault_type = MAXRTOS_FAULT_MEMORY_ACCESS;
 }
 
-/* Partition 0: faulter + worker 0.  Partition 1: worker 1 + worker 2, or a
- * faulter + worker when both partitions fault. */
+/* Partition 1 gets a faulter too when both partitions fault. */
 static void build(
     maxrtos_hm_action_t action_0,
     maxrtos_hm_action_t action_1,
@@ -163,17 +140,14 @@ static void test_restart_contains_a_faulting_process( void )
 
     SIM_REQUIRE( sim_start( 400U ) );
 
-    /* Restarted again and again, always at its entry: it never got past the
-     * faulting access. */
+    /* Never gets past the faulting access. */
     SIM_EXPECT( s_attempts[ 0 ] >= 20U );
     SIM_EXPECT_EQ( s_after_fault[ 0 ], 0U );
 
-    /* Its healthy peer and the other partition keep running... */
     SIM_EXPECT( s_progress[ 0 ] > 100U );
     SIM_EXPECT( s_progress[ 1 ] > 100U );
     SIM_EXPECT( s_progress[ 2 ] > 100U );
 
-    /* ...the schedule is exactly the configured one, tick for tick... */
     for( t = 0U; t < 400U; t++ )
     {
         SIM_REQUIRE_EQ( sim_partition_at_tick( t ), oracle( t ) );
@@ -352,7 +326,6 @@ static void test_fault_storm_leaves_the_system_sound( void )
     SIM_EXPECT( s_attempts[ 0 ] >= 2000U );
     SIM_EXPECT_EQ( s_after_fault[ 0 ], 0U );
 
-    /* Identity and schedule intact after thousands of recoveries. */
     SIM_EXPECT_EQ( sys->process_id[ 0 ][ 0 ], ids_before[ 0 ] );
     SIM_EXPECT_EQ( sys->process_id[ 1 ][ 0 ], ids_before[ 1 ] );
 
@@ -400,7 +373,6 @@ static void test_async_fault_is_charged_to_the_running_partition( void )
 
         SIM_REQUIRE( sim_start( 200U ) );
 
-        /* Partition p is halted from the fault on... */
         for( t = 8U * 3U + tick_in_partition + 1U; t < 200U; t++ )
         {
             if( oracle( t ) == ( int32_t ) p )
@@ -449,7 +421,7 @@ static void waiter_for_faulty_sender( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -461,8 +433,7 @@ static void test_waiting_peer_is_released_when_its_sender_faults( void )
     s_wait_done = 0U;
     s_wait_status = MAXRTOS_OK;
 
-    /* Partition 0's main would have sent, but faults instead; the receiver
-     * in partition 1 waits with a timeout. */
+    /* The sender faults, so the receiver must time out. */
     sim_spec_two_partitions( &spec, faulter_0, waiter_for_faulty_sender );
     spec.partition[ 0 ].process_count = 2U;
     spec.partition[ 0 ].process[ 1 ].entry = worker_0;

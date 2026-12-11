@@ -8,7 +8,7 @@
 #include "sim_mpu_regs.h"
 
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define CANARY       ( 0xC0FFEE42UL )
 #define PROBE_OFFSET ( 64U ) /* inside a stack's unused low end */
@@ -29,7 +29,7 @@ static void watcher( void * arg )
     {
         s_peer_progress++;
         sim_cpu_work( 100U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -92,7 +92,7 @@ static void own_memory_user( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -151,7 +151,7 @@ static void trespasser( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

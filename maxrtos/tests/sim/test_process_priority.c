@@ -1,19 +1,7 @@
 /**
  * @file test_process_priority.c
- * @brief Process scheduling through the SVC and tick paths.
- *
- * Priority-preemptive within a partition: the running process keeps the CPU
- * until it blocks, waits, or a READY process of strictly higher priority
- * exists, and processes of equal priority are not time sliced.
- *
- * Verifies
- * - A process that never blocks or yields starves an equal-priority peer.
- * - TIMED_WAIT with a zero delay is the round-robin point: equal-priority
- *   peers alternate strictly.
- * - A higher-priority process whose timed wait expires preempts a lower one
- *   that never gives the CPU up.
- * - A higher-priority process woken by a message preempts the sender at once,
- *   before the sender's next statement; an equal-priority one does not.
+ * @brief Priority preemption within a partition, with no time slicing
+ *        between equals.
  */
 
 #include "sim_system.h"
@@ -21,7 +9,6 @@
 
 #include "maxrtos/queue_port.h"
 #include "maxrtos/timing.h"
-#include "maxrtos/yield.h"
 
 #define QA ( sim_system()->port_id[ 0 ] ) /* partition 0 sends and receives */
 
@@ -57,7 +44,7 @@ static void idle_yield( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -89,9 +76,6 @@ static void build(
     sim_build( &spec );
 }
 
-/* ---- no time slicing ------------------------------------------------------
- */
-
 static void hog( void * arg )
 {
     ( void ) arg;
@@ -110,7 +94,7 @@ static void starved_peer( void * arg )
     for( ;; )
     {
         s_count[ 1 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -125,8 +109,6 @@ static void test_equal_priority_peer_is_not_time_sliced( void )
     SIM_EXPECT( !sim_halted() );
     sim_shutdown();
 }
-
-/* ---- TIMED_WAIT(0) is the round-robin point ----------------------------- */
 
 static void wait_zero_a( void * arg )
 {
@@ -160,7 +142,7 @@ static void test_timed_wait_zero_alternates_equal_priority_peers( void )
     SIM_REQUIRE( sim_start( 200U ) );
     SIM_REQUIRE( s_trace_length >= 100U );
 
-    /* No tick can rotate them, so a strict A B A B... is the only order. */
+    /* No tick rotates them, so only A B A B is possible. */
     for( i = 1U; i < s_trace_length; i++ )
     {
         if( s_trace[ i ] == s_trace[ i - 1U ] )
@@ -173,8 +155,6 @@ static void test_timed_wait_zero_alternates_equal_priority_peers( void )
     SIM_EXPECT_EQ( s_trace[ 0 ], 'A' );
     sim_shutdown();
 }
-
-/* ---- a timer wake-up preempts at once ----------------------------------- */
 
 static void sleeper_high( void * arg )
 {
@@ -204,15 +184,11 @@ static void test_expired_wait_preempts_a_busy_lower_priority_process( void )
     build( sleeper_high, 2U, busy_low, 5U, false );
     SIM_REQUIRE( sim_start( 80U ) );
 
-    /* Partition 0 has 5 of every 8 ticks: about 50 in 80, a wake-up every 3
-     * or more. The busy process never yields, so every wake-up is a
-     * preemption. */
+    /* The busy process never yields, so every wake-up preempts it. */
     SIM_EXPECT( s_count[ 0 ] >= 8U );
     SIM_EXPECT( s_count[ 1 ] > 100U ); /* it still gets the time in between */
     sim_shutdown();
 }
-
-/* ---- a message wake-up preempts the sender at once ---------------------- */
 
 static void receiver( void * arg )
 {
@@ -256,8 +232,7 @@ static void test_message_wakeup_preempts_a_lower_priority_sender( void )
     SIM_REQUIRE( sim_start( 60U ) );
     SIM_REQUIRE( s_count[ 0 ] >= 20U );
 
-    /* Every send wakes the higher-priority receiver, which runs before the
-     * sender's next statement. */
+    /* The receiver runs before the next statement of the sender. */
     for( i = 0U; ( i + 1U ) < s_trace_length; i++ )
     {
         if( s_trace[ i ] == 'S' )
@@ -277,8 +252,7 @@ static void test_message_wakeup_of_an_equal_priority_receiver_waits( void )
     build( receiver, 5U, sender, 5U, true );
     SIM_REQUIRE( sim_start( 60U ) );
 
-    /* The receiver is READY but not outranked, so the sender, which never
-     * blocks, keeps the CPU and the receiver never runs. */
+    /* Equal priority does not preempt. */
     SIM_EXPECT_EQ( s_count[ 0 ], 0U );
     SIM_EXPECT( !sim_halted() );
     sim_shutdown();

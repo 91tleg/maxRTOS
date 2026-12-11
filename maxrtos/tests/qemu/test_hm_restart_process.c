@@ -1,12 +1,6 @@
 /**
  * @file test_hm_restart_process.c
- * @brief RESTART_PROCESS (the default policy) contains a memory fault.
- *
- * control_aux writes to kernel memory, which its partition may not
- * touch. The MPU faults, the health monitor restarts that process, and it
- * faults again. Meanwhile every other process, including the faulting
- * process's own partition peer and the other partition, must keep
- * running.
+ * @brief A memory fault restarts only the faulting process.
  */
 
 #include "harness.h"
@@ -28,7 +22,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -37,7 +31,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -46,7 +40,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

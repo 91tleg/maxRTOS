@@ -1,13 +1,9 @@
 /**
  * @file test_deadline_supervision.c
- * @brief Periodic release and deadline supervision through the real SVC,
- *        PendSV and idle-context path.
+ * @brief A process that overruns its deadline is restarted.
  *
- * control_main is a well-behaved periodic process (period 8, deadline 5): it
- * must be released every period, never miss, and the CPU must idle in its
- * slot while it waits. control_aux overruns its deadline (3) and is restarted
- * by the health monitor over and over. The application partition must run
- * undisturbed throughout.
+ * control_main meets every deadline and control_aux never does. The
+ * application partition must be undisturbed.
  */
 
 #include "harness.h"
@@ -66,7 +62,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -75,7 +71,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

@@ -11,7 +11,7 @@
 #include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
-#include "maxrtos/kernel/yield.h"
+#include "maxrtos/kernel/partition.h"
 
 #define MAXRTOS_SCB_ICSR ( *( volatile uint32_t * ) 0xE000ED04UL )
 
@@ -222,7 +222,8 @@ __attribute__( ( flatten ) ) maxrtos_process_control_block_t *
 maxrtos_arch_yield( maxrtos_process_control_block_t * current )
 {
     maxrtos_process_control_block_t * const next =
-        maxrtos_kernel_yield( maxrtos_arch_get_partition_table(), current );
+        maxrtos_partition_yield_current(
+            maxrtos_arch_get_partition_table(), current );
 
     if( next != NULL )
     {

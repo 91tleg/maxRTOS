@@ -7,7 +7,7 @@ do not model cycles).
 
 | Latency | From | To |
 |---|---|---|
-| `YIELD` | `maxrtos_yield()` in a process | first instruction of its partition peer |
+| `YIELD` | `maxrtos_timed_wait( 0 )` in a process | first instruction of its partition peer |
 | `TICK_SWITCH` | SysTick entry | first process of a different partition (adds the MPU domain switch) |
 | `QUEUE_HANDOFF` | `t0; send; yield` | woken receiver returns from `receive` |
 | `MUTEX_HANDOFF` | `t0; unlock; yield` | woken waiter returns from `lock` |

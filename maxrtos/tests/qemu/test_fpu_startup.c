@@ -1,15 +1,9 @@
 /**
  * @file test_fpu_startup.c
- * @brief Whatever start-up code left in the FPU does not reach the first
- *        process.
+ * @brief FPU values left by start-up code never reach a process.
  *
- * Before the kernel initializes, emu_test_early() grants itself the FPU (as
- * start-up code that prepares it for the C library would), fills s-registers
- * and FPSCR with values of its own, and so leaves CONTROL.FPCA set. The first
- * switch is then made from a context with live FPU state and a lazy stacking
- * pending, with nothing to save. Every process's first FPU instruction must
- * still see zero in all of s0-s31 and in FPSCR, and the processes then work as
- * in test_fpu_context.
+ * emu_test_early() fills the registers before the kernel starts, leaving
+ * CONTROL.FPCA set and a lazy save pending.
  */
 
 #include "fpu_test.h"
@@ -28,10 +22,7 @@ enum
     R_FIRST_ERR_WANT
 };
 
-/* Grant the FPU, then fill all of s0-s31 and FPSCR. Written in assembly:
- * a compiled function that uses the registers would save and restore s16-s31
- * around its body, with an FPU instruction in its prologue before access is
- * granted, and would undo the registers it fills. */
+/* Assembly: a C function would save and restore s16-s31 around its body. */
 void __attribute__( ( naked ) ) emu_test_early( void )
 {
     __asm volatile(
@@ -61,7 +52,7 @@ static void process(
     uint32_t want[ 32 ];
     uint32_t n;
 
-    /* The first FPU instruction of this process. */
+    /* Must be the first FPU instruction. */
     fp_check_zero( R_FIRST_ERR_WHO, leaks, who );
 
     for( n = 0U;; n++ )
@@ -69,7 +60,7 @@ static void process(
         fp_make_pattern( want, who, n );
         fp_load( want );
         fpscr_write( who << FPSCR_RMODE_SHIFT );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
         fp_check_registers(
             R_FIRST_ERR_WHO, err, who, want, who << FPSCR_RMODE_SHIFT );
         EMU_RES[ iter ]++;

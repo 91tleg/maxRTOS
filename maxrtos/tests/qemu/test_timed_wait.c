@@ -75,7 +75,7 @@ static void control_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_PEER ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -97,7 +97,7 @@ static void application_main( void * arg )
         }
 
         EMU_RES[ C_ZERO_WAITS ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -124,7 +124,7 @@ static void application_aux( void * arg )
         }
 
         previous = now;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

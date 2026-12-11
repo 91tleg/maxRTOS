@@ -1,21 +1,15 @@
 /**
  * @file test_timebase.c
- * @brief The kernel tick runs at the rate the harness programmed.
+ * @brief The tick period is exactly what was programmed.
  *
- * QEMU's time follows executed instructions, so it cannot say whether
- * SysTick's reload matches the real clock. Here the core cycle counter (DWT)
- * is read on every tick: the tick period must be reload + 1 core cycles, with
- * no tick lost or doubled over the run. runner.py then compares the tick
- * count against wall-clock time on the host, which checks that the core clock
- * is the TARGET_CPU_HZ the harness assumed.
+ * runner.py also compares the tick count with the host clock.
  */
 
 #include "target.h"
 
 #define RUN_TICKS ( 5000UL )
 
-/* The first tick's handler runs longer than the rest, which delays the first
- * poll, so measure from the second. */
+/* The first tick runs long, so measure from the second. */
 #define FIRST_TICK ( 2UL )
 
 #define NOMINAL_CYCLES ( TARGET_CPU_HZ / TARGET_TICK_HZ )
@@ -34,7 +28,7 @@ static void beat_control( void * arg )
     for( ;; )
     {
         EMU_RES[ 0 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void beat_application( void * arg )
@@ -43,7 +37,7 @@ static void beat_application( void * arg )
     for( ;; )
     {
         EMU_RES[ 1 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -73,8 +67,7 @@ int emu_test_poll( uint32_t tick )
     {
         uint32_t const delta = now - s_previous;
 
-        /* A tick can be late by the length of a context switch (SysTick and
-         * PendSV share the lowest priority), but not by a tenth of a tick. */
+        /* A context switch can delay a tick, but not by a tenth of one. */
         if( ( delta > ( NOMINAL_CYCLES + ( NOMINAL_CYCLES / 10U ) ) ) ||
             ( delta < ( NOMINAL_CYCLES - ( NOMINAL_CYCLES / 10U ) ) ) )
         {

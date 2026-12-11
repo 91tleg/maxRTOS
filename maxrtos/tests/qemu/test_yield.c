@@ -1,11 +1,6 @@
 /**
  * @file test_yield.c
- * @brief maxrtos_yield() hands the CPU to the other process of the same
- *        partition, and only that partition.
- *
- * Each partition has two equal-priority processes that count and yield.
- * If yield did nothing, or gave the CPU to the wrong place, one process of
- * a pair would starve while the other ran away.
+ * @brief Equal priority processes take turns on a yield.
  */
 
 #include "harness.h"
@@ -19,9 +14,8 @@ enum
 };
 
 #define MIN_COUNT ( 50U )
-/* Skew allowed at the start, plus one per tick: a tick can preempt a process
- * between its increment and its yield and rotate to the peer, which then gets
- * one extra turn. A yield that does nothing would skew by thousands. */
+/* A tick between a process's count and its yield gives the peer an extra
+ * turn, so allow one per tick. */
 #define BASE_SKEW ( 2U )
 
 static void control_main( void * arg )
@@ -30,7 +24,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void control_aux( void * arg )
@@ -39,7 +33,7 @@ static void control_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -48,7 +42,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -57,7 +51,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -83,8 +77,6 @@ int emu_test_poll( uint32_t tick )
     uint32_t a0 = EMU_RES[ C_APPLICATION_MAIN ];
     uint32_t a1 = EMU_RES[ C_APPLICATION_AUX ];
 
-    /* Alternation keeps each pair within a step of each other, plus at most
-     * one step per tick. */
     uint32_t const max_skew = BASE_SKEW + tick;
 
     if( ( skew( c0, c1 ) > max_skew ) || ( skew( a0, a1 ) > max_skew ) )

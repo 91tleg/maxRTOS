@@ -1,26 +1,13 @@
 /**
  * @file test_partition_privilege.c
- * @brief Privilege is a property of the partition, never of a process.
- *
- * Verifies
- * - Application partitions are unprivileged by default: their
- *   processes cannot touch kernel memory.
- * - A system partition runs privileged: its processes can use
- *   kernel memory that application partitions cannot.
- * - All processes of a partition share its privilege.
- * - With the privileged default map disabled (deny by default),
- *   even a privileged process cannot touch memory no region
- *   maps, and the failure is contained like any other fault.
- *
- * The build runs with PRIVDEFENA clear (see sim_system.c), so these also show
- * that the kernel itself needs nothing beyond its explicit regions.
+ * @brief Privilege belongs to the partition, not the process.
  */
 
 #include "sim_system.h"
 #include "sim_test.h"
 
 #include "maxrtos/arch/cortex_m7/context_switch.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define UNMAPPED_ADDRESS ( 0x40000000UL ) /* outside every region */
 
@@ -50,7 +37,7 @@ static void poke(
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -83,7 +70,7 @@ static void bystander( void * arg )
     {
         s_progress++;
         sim_cpu_work( 100U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -160,7 +147,6 @@ static void test_every_process_of_a_partition_shares_its_privilege( void )
     spec.partition[ 0 ].process[ 1 ].entry = kernel_poker_1;
     spec.partition[ 0 ].process[ 1 ].priority = 5U;
 
-    /* An application partition with two processes: neither may. */
     spec.partition[ 1 ].process_count = 2U;
     spec.partition[ 1 ].process[ 0 ].entry = kernel_poker_2;
     spec.partition[ 1 ].process[ 1 ].entry = bystander;
@@ -187,8 +173,7 @@ static void test_privileged_process_cannot_touch_unmapped_memory( void )
 
     SIM_REQUIRE( sim_start( 120U ) );
 
-    /* No region maps the address, the default map is off: the privileged
-     * access faults, and is restarted like any other. */
+    /* With the default map off, unmapped memory faults even when privileged. */
     SIM_EXPECT( s_attempts[ 3 ] >= 2U );
     SIM_EXPECT_EQ( s_ok[ 3 ], 0U );
     SIM_EXPECT( s_progress > 50U );

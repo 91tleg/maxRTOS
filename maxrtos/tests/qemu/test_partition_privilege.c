@@ -1,13 +1,8 @@
 /**
  * @file test_partition_privilege.c
- * @brief Privilege follows the partition, through the real CONTROL.nPRIV
- *        programming in the context switch.
+ * @brief Only system partitions run privileged.
  *
- * The control partition is a system partition (module_system.json), the
- * application partition is not. Both try to write a word of kernel memory
- * (privileged-only DTCM). The system partition's process must succeed; the
- * application partition's process must fault and be restarted, leaving the
- * word untouched. Runs with PRIVDEFENA clear.
+ * Both partitions write kernel memory: control succeeds, application faults.
  */
 
 #include "harness.h"
@@ -34,7 +29,7 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -45,7 +40,7 @@ static void control_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_SYSTEM_PEER ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -68,7 +63,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_PEER ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

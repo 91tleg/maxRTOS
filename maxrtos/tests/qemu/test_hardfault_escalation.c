@@ -1,12 +1,9 @@
 /**
  * @file test_hardfault_escalation.c
- * @brief An escalated memory fault is recovered through HardFault.
+ * @brief A memory fault that becomes a HardFault still restarts
+ *        only the process.
  *
- * MemManage is disabled in SHCSR, so control_aux's MPU violation
- * escalates to HardFault with HFSR.FORCED set. HardFault_Handler must
- * classify the original cause from CFSR and take the same restart
- * path: the process is restarted repeatedly while every other process
- * keeps running.
+ * MemManage is disabled to force it.
  */
 
 #include "harness.h"
@@ -29,7 +26,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -38,7 +35,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -47,7 +44,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

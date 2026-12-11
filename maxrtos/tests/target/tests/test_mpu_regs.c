@@ -1,19 +1,7 @@
 /**
  * @file test_mpu_regs.c
- * @brief What the MPU hardware holds matches the configuration, per partition.
- *
- * The host and QEMU tests check the MPU region table the kernel computes. This
- * reads the regions back from the real Cortex-M7 MPU, which is where the
- * silicon's own rules show up: the number of regions, the size encoding, how
- * the base address and region number read back, and that regions nothing
- * configured are off.
- *
- * Every tick, before the context switch it requested has run, the poll
- * function reads all 16 regions and compares them with what the running
- * partition should have: the background regions of retarget_module.py, the
- * partition domain in region 8, and nothing from region 9 on. IPC ports are
- * kernel memory and have no region, so those must stay off whichever
- * partition runs.
+ * @brief The MPU hardware holds the configured regions for the running
+ *        partition.
  */
 
 #include "target.h"
@@ -35,8 +23,7 @@
 #define AP_RW      ( 3UL )
 #define AP_RO      ( 6UL )
 
-/* Memory type (RASR.C and RASR.B): write-back for memory, Device for
- * peripherals. TEX and S are 0. */
+/* RASR.C and RASR.B: peripherals are Device memory. */
 #define RASR_NORMAL ( ( 1UL << 17U ) | ( 1UL << 16U ) )
 #define RASR_DEVICE ( 1UL << 16U )
 
@@ -74,7 +61,7 @@ static void idle_control( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void idle_application( void * arg )
@@ -82,7 +69,7 @@ static void idle_application( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -117,8 +104,7 @@ static uint32_t rasr_for(
            ( executable ? 0UL : RASR_XN );
 }
 
-/* Check one region against what it should hold. A base of 0 with enabled
- * false means "must be off". */
+/* If not enabled, the region must be off. */
 static int check_region(
     uint32_t number,
     bool enabled,
@@ -178,7 +164,6 @@ static int check_partition( uint32_t partition )
     domain_size = ( partition == 0U ) ? PARTITION_DOMAIN_SIZE_control
                                       : PARTITION_DOMAIN_SIZE_application;
 
-    /* Background regions, then the unused system regions. */
     for( number = 0U;
          ( number < MAXRTOS_MPU_PARTITION_REGION ) && ( result == EMU_RUNNING );
          number++ )
@@ -208,7 +193,6 @@ static int check_partition( uint32_t partition )
         }
     }
 
-    /* The partition domain: read-write, never executable. */
     if( result == EMU_RUNNING )
     {
         result = check_region(
@@ -218,8 +202,7 @@ static int check_partition( uint32_t partition )
             rasr_for( domain_size, AP_RW, false, RASR_NORMAL ) );
     }
 
-    /* Nothing above the partition region: a port is not memory a partition
-     * can map, so these stay off whichever partition runs. */
+    /* Nothing above the partition region. */
     for( number = MAXRTOS_MPU_PARTITION_REGION + 1U;
          ( number < MAXRTOS_MPU_HW_REGION_COUNT ) && ( result == EMU_RUNNING );
          number++ )
@@ -263,9 +246,7 @@ int emu_test_poll( uint32_t tick )
 
     pcb = maxrtos_arch_get_current_pcb();
 
-    /* The kernel loads the MPU when it switches in a process; between ticks
-     * that is the process now running. The idle context belongs to no
-     * partition and leaves the previous partition's regions in place. */
+    /* Idle keeps the last partition's regions, so skip it. */
     if( ( result == EMU_RUNNING ) && ( pcb != NULL ) &&
         ( pcb->partition_id < 2U ) )
     {

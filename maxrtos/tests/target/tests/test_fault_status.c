@@ -1,18 +1,10 @@
 /**
  * @file test_fault_status.c
- * @brief The fault status registers the Cortex-M7 leaves, and the fault class
- *        the kernel maps them to.
+ * @brief Each kind of fault leaves the expected status bits and is
+ *        recovered.
  *
- * An unprivileged process provokes one fault per stage: an undefined
- * instruction, an integer divide by zero, an unaligned LDRD, a branch to ARM
- * state, and a read from an address with no memory behind it (the bus fault).
- * For each, the hardware must leave exactly the CFSR bits the ARMv7-M manual
- * lists, the fault must not escalate to HardFault, and the health monitor
- * must restart the process with the rest of the system running.
- *
- * The bus fault needs an MPU region that lets the access through to the bus;
- * the CMake target adds region 4 over 0x00100000 for it. That address lies
- * past the 64 KiB of ITCM and is reserved on the STM32H753.
+ * The bus fault reads a reserved address, which MPU region 4 lets through (see
+ * CMakeLists.txt).
  */
 
 #include "target_stages.h"
@@ -71,8 +63,8 @@ static void inject( action_t action )
 
         case ACT_UNALIGNED_LDRD:
         {
-            /* LDRD faults on an address that is not word aligned whatever
-             * CCR.UNALIGN_TRP says. Aim it at the process's own stack. */
+            /* An unaligned LDRD always faults. Aim it at the process's own
+             * stack. */
             register uint32_t address __asm( "r2" ) = ( uint32_t ) &action | 1U;
             register uint32_t low __asm( "r0" );
             register uint32_t high __asm( "r1" );
@@ -84,7 +76,7 @@ static void inject( action_t action )
         }
 
         case ACT_ARM_STATE:
-            /* Bit 0 clear selects ARM state, which the Cortex-M7 lacks. */
+            /* Bit 0 clear selects ARM state, which this core lacks. */
             ( ( void ( * )( void ) )(
                 ( uint32_t ) arm_state_target & ~1UL ) )();
             break;
@@ -115,7 +107,7 @@ static void control_aux( void * arg )
             hs_escaped( stage );
         }
 
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -125,7 +117,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ HS_BEAT_CONTROL ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -134,7 +126,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ HS_BEAT_APPLICATION ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -142,7 +134,7 @@ static void application_aux( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
