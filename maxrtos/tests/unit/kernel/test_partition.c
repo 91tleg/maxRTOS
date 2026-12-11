@@ -192,8 +192,9 @@ static void test_dispatch_current_id_is_updated_after_handoff( void )
     assert( table.current_id[ 0U ] == b );
 
     /* Giving way hands the CPU to the peer. */
-    assert( maxrtos_partition_yield( &table, 0U, &out ) == MAXRTOS_OK );
-    assert( out == c );
+    assert(
+        maxrtos_partition_yield( &table, maxrtos_process_get( b ) ) ==
+        maxrtos_process_get( c ) );
     assert( table.current_id[ 0U ] == c );
 
     printf( "test_dispatch_current_id_is_updated_after_handoff: PASS\n" );

@@ -51,22 +51,14 @@ maxrtos_status_t maxrtos_partition_dispatch(
     maxrtos_process_id_t * out_next_id );
 
 /**
- * @brief Like maxrtos_partition_dispatch(), but a process of equal priority
- *        runs too, and the caller goes behind it.
- */
-maxrtos_status_t maxrtos_partition_yield(
-    maxrtos_partition_table_t * table,
-    maxrtos_partition_id_t partition_id,
-    maxrtos_process_id_t * out_next_id );
-
-/**
- * @brief The fast yield, for the context switch path.
+ * @brief Give way to a READY process of equal or higher priority, going
+ *        behind it.
  *
  * @return The process to switch to, or NULL if @p current keeps the CPU.
  *
  * @pre table and current are not NULL. Not checked.
  */
-maxrtos_process_control_block_t * maxrtos_partition_yield_current(
+maxrtos_process_control_block_t * maxrtos_partition_yield(
     maxrtos_partition_table_t * table,
     maxrtos_process_control_block_t * current );
 

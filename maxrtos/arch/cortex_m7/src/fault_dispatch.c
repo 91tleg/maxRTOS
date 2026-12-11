@@ -84,8 +84,8 @@ void maxrtos_arch_handle_process_fault(
             {
                 maxrtos_process_id_t next_id;
 
-                /* Yield, so equal-priority processes go first. */
-                status = maxrtos_partition_yield(
+                /* Requeued behind its peers, so they go first. */
+                status = maxrtos_partition_dispatch(
                     s_table, faulting_pcb->partition_id, &next_id );
 
                 if( status == MAXRTOS_ERR_QUEUE_EMPTY )

@@ -77,11 +77,10 @@ maxrtos_status_t maxrtos_partition_add_process(
     return status;
 }
 
-static maxrtos_status_t maxrtos_partition_select(
+maxrtos_status_t maxrtos_partition_dispatch(
     maxrtos_partition_table_t * table,
     maxrtos_partition_id_t partition_id,
-    maxrtos_process_id_t * out_next_id,
-    bool yield )
+    maxrtos_process_id_t * out_next_id )
 {
     maxrtos_status_t status;
 
@@ -96,14 +95,10 @@ static maxrtos_status_t maxrtos_partition_select(
         }
         else
         {
-            status = yield ? maxrtos_kernel_dispatch_yield(
-                                 &table->scheduler_ctx[ partition_id ],
-                                 table->current_id[ partition_id ],
-                                 out_next_id )
-                           : maxrtos_kernel_dispatch(
-                                 &table->scheduler_ctx[ partition_id ],
-                                 table->current_id[ partition_id ],
-                                 out_next_id );
+            status = maxrtos_kernel_dispatch(
+                &table->scheduler_ctx[ partition_id ],
+                table->current_id[ partition_id ],
+                out_next_id );
 
             if( status == MAXRTOS_OK )
             {
@@ -113,22 +108,6 @@ static maxrtos_status_t maxrtos_partition_select(
     }
 
     return status;
-}
-
-maxrtos_status_t maxrtos_partition_dispatch(
-    maxrtos_partition_table_t * table,
-    maxrtos_partition_id_t partition_id,
-    maxrtos_process_id_t * out_next_id )
-{
-    return maxrtos_partition_select( table, partition_id, out_next_id, false );
-}
-
-maxrtos_status_t maxrtos_partition_yield(
-    maxrtos_partition_table_t * table,
-    maxrtos_partition_id_t partition_id,
-    maxrtos_process_id_t * out_next_id )
-{
-    return maxrtos_partition_select( table, partition_id, out_next_id, true );
 }
 
 /* Out of line, to keep the common case short. */
@@ -144,7 +123,7 @@ __attribute__( ( noinline ) ) static void yield_to_higher(
 }
 
 /* On every context switch path, so it works on the ready queues directly. */
-maxrtos_process_control_block_t * maxrtos_partition_yield_current(
+maxrtos_process_control_block_t * maxrtos_partition_yield(
     maxrtos_partition_table_t * table,
     maxrtos_process_control_block_t * current )
 {

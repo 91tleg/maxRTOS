@@ -47,7 +47,7 @@ static maxrtos_process_id_t yield_from(
     maxrtos_process_id_t id )
 {
     maxrtos_process_control_block_t const * next =
-        maxrtos_partition_yield_current( table, maxrtos_process_get( id ) );
+        maxrtos_partition_yield( table, maxrtos_process_get( id ) );
 
     return ( next == NULL ) ? MAXRTOS_INVALID_PROCESS_ID : next->id;
 }

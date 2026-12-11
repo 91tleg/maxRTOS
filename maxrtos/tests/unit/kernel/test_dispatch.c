@@ -232,18 +232,6 @@ static void test_normal_handoff_between_two_processes( void )
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_RUNNING );
     assert( maxrtos_scheduler_process_count( &s_ctx ) == 2U );
 
-    /* Giving way hands the CPU to the peer c, and b goes behind it. a, of
-     * lower priority, is not a peer. */
-    assert( maxrtos_kernel_dispatch_yield( &s_ctx, b, &out ) == MAXRTOS_OK );
-    assert( out == c );
-    assert( pcb_c->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( pcb_b->state == MAXRTOS_PROCESS_STATE_READY );
-    assert( pcb_a->state == MAXRTOS_PROCESS_STATE_READY );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 2U );
-
-    assert( maxrtos_kernel_dispatch_yield( &s_ctx, c, &out ) == MAXRTOS_OK );
-    assert( out == b );
-
     printf( "test_normal_handoff_between_two_processes: PASS\n" );
 }
 

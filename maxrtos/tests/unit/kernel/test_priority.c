@@ -59,11 +59,11 @@ static maxrtos_process_id_t dispatch( void )
 
 static maxrtos_process_id_t yield( void )
 {
-    maxrtos_process_id_t next;
+    maxrtos_process_id_t const current = s_table.current_id[ 0U ];
+    maxrtos_process_control_block_t const * const next =
+        maxrtos_partition_yield( &s_table, maxrtos_process_get( current ) );
 
-    assert( maxrtos_partition_yield( &s_table, 0U, &next ) == MAXRTOS_OK );
-
-    return next;
+    return ( next == NULL ) ? current : next->id;
 }
 
 static maxrtos_process_state_t state_of( maxrtos_process_id_t id )

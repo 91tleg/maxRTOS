@@ -437,8 +437,8 @@ static void test_release_is_exact_and_period_does_not_drift( void )
          * before it completes its release. */
         while( pcb->state != MAXRTOS_PROCESS_STATE_RUNNING )
         {
-            assert(
-                maxrtos_partition_yield( &s_table, 0U, &next ) == MAXRTOS_OK );
+            ( void ) maxrtos_partition_yield(
+                &s_table, maxrtos_process_get( s_table.current_id[ 0U ] ) );
         }
 
         assert(
