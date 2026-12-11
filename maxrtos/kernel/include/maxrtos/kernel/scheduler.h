@@ -181,6 +181,15 @@ static inline maxrtos_status_t maxrtos_scheduler_queue_push(
     return status;
 }
 
+/* The process at the head of the queue for @p priority, which must not be
+ * empty. */
+static inline maxrtos_process_id_t maxrtos_scheduler_head(
+    maxrtos_scheduler_context_t const * ctx,
+    uint32_t priority )
+{
+    return ctx->queues[ priority ].items[ ctx->queues[ priority ].head ];
+}
+
 /**
  * @brief Select the highest-priority READY process.
  *
@@ -225,8 +234,7 @@ static inline maxrtos_status_t maxrtos_scheduler_next(
 
             priority = maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
 
-            *out_id =
-                ctx->queues[ priority ].items[ ctx->queues[ priority ].head ];
+            *out_id = maxrtos_scheduler_head( ctx, priority );
 
             status = MAXRTOS_OK;
         }
@@ -282,8 +290,7 @@ static inline maxrtos_status_t maxrtos_scheduler_take_next(
 
             priority = maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
 
-            *out_id =
-                ctx->queues[ priority ].items[ ctx->queues[ priority ].head ];
+            *out_id = maxrtos_scheduler_head( ctx, priority );
             maxrtos_scheduler_pop( ctx, priority );
 
             status = MAXRTOS_OK;

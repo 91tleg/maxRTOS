@@ -140,7 +140,7 @@ maxrtos_process_control_block_t * maxrtos_partition_yield(
             uint32_t const best =
                 maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
             maxrtos_ready_queue_t * const queue = &ctx->queues[ best ];
-            maxrtos_process_id_t const id = queue->items[ queue->head ];
+            maxrtos_process_id_t const id = maxrtos_scheduler_head( ctx, best );
             maxrtos_process_control_block_t * const candidate =
                 maxrtos_process_get( id );
 
