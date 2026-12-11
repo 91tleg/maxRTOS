@@ -6,6 +6,7 @@
 #include "sim_system.h"
 #include "sim_test.h"
 
+#include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/queue_port.h"
 #include "maxrtos/queue_port.h"
 #include "maxrtos/timing.h"
@@ -25,28 +26,26 @@ static size_t kernel_count( maxrtos_queue_port_id_t port )
         port, sim_system()->process_id[ 0 ][ 0 ] );
 }
 
-static size_t waiting_receivers_of( maxrtos_queue_port_id_t port )
+/* Processes blocked on an operation of this kind, on any port. */
+static size_t blocked_on( maxrtos_ipc_operation_kind_t kind )
 {
-    maxrtos_queue_port_status_t status;
+    size_t count = 0U;
 
-    SIM_REQUIRE_EQ(
-        maxrtos_kernel_queue_port_get_status(
-            port, sim_system()->process_id[ 0 ][ 0 ], &status ),
-        MAXRTOS_OK );
+    for( maxrtos_process_id_t id = 0U;
+         id < ( maxrtos_process_id_t ) MAXRTOS_MAX_PROCESSES;
+         id++ )
+    {
+        maxrtos_process_control_block_t const * pcb = maxrtos_process_get( id );
 
-    return status.waiting_receivers;
-}
+        if( ( pcb != NULL ) &&
+            ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
+            ( pcb->ipc_operation.kind == kind ) )
+        {
+            count++;
+        }
+    }
 
-static size_t waiting_senders_of( maxrtos_queue_port_id_t port )
-{
-    maxrtos_queue_port_status_t status;
-
-    SIM_REQUIRE_EQ(
-        maxrtos_kernel_queue_port_get_status(
-            port, sim_system()->process_id[ 0 ][ 0 ], &status ),
-        MAXRTOS_OK );
-
-    return status.waiting_senders;
+    return count;
 }
 
 static void idle_yield( void * arg )
@@ -225,7 +224,7 @@ static void test_timed_receive_expires_and_leaves_port_consistent( void )
     SIM_EXPECT( s_wait_ended <= s_wait_started + TIMEOUT_TICKS + 8U );
 
     SIM_EXPECT_EQ( kernel_count( QA ), 0U );
-    SIM_EXPECT_EQ( waiting_receivers_of( QA ), 0U );
+    SIM_EXPECT_EQ( blocked_on( MAXRTOS_IPC_OP_QUEUE_RECEIVE ), 0U );
     sim_shutdown();
 }
 
@@ -300,7 +299,7 @@ static void test_stream_between_partitions_loses_nothing( void )
     SIM_EXPECT( s_done_tick != 0U );
 
     SIM_EXPECT_EQ( kernel_count( QB ), 0U );
-    SIM_EXPECT_EQ( waiting_senders_of( QB ), 0U );
+    SIM_EXPECT_EQ( blocked_on( MAXRTOS_IPC_OP_QUEUE_SEND ), 0U );
     SIM_EXPECT_EQ( sim_model_violations(), 0U );
     sim_shutdown();
 }

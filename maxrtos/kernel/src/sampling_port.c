@@ -1,12 +1,6 @@
 /**
  * @file sampling_port.c
- * @brief Implementation of the sampling port interface.
- *
- * A pool of fixed-size, single-message sampling ports in kernel memory.
- * A write replaces the message held; a read returns it without removing it.
- * See sampling_port.h for how ports are named and who may use them.
- *
- * This module contains no architecture-specific code.
+ * @brief The sampling port pool.
  */
 
 #include <stdbool.h>
@@ -202,35 +196,6 @@ maxrtos_status_t maxrtos_kernel_sampling_port_read(
         else
         {
             ( void ) memcpy( out_message, port->storage, port->message_size );
-            status = MAXRTOS_OK;
-        }
-    }
-
-    return status;
-}
-
-maxrtos_status_t maxrtos_kernel_sampling_port_get_status(
-    maxrtos_sampling_port_id_t id,
-    maxrtos_process_id_t current_id,
-    maxrtos_sampling_port_status_t * out_status )
-{
-    maxrtos_status_t status;
-    maxrtos_sampling_port_t const * port;
-
-    status = MAXRTOS_ERR_INVALID_ARG;
-
-    if( out_status != NULL )
-    {
-        port = maxrtos_sampling_port_for_process( id, current_id, true, true );
-
-        if( port == NULL )
-        {
-            status = MAXRTOS_ERR_INVALID_ID;
-        }
-        else
-        {
-            out_status->message_size = port->message_size;
-            out_status->has_message = port->has_message;
             status = MAXRTOS_OK;
         }
     }

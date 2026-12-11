@@ -1,13 +1,10 @@
 /**
  * @file scheduler.h
- * @brief Fixed-priority process scheduler interface.
+ * @brief Ready queues, one per priority.
  *
- * The ready queues order processes for priority-preemptive scheduling. Lower
- * numeric priority values represent higher priority. Processes with equal
- * priority are selected in FIFO order based on ready-queue insertion order. The
- * scheduler only orders the READY processes: when the running one is replaced
- * is decided by the dispatch layer (dispatch.h): it is preempted by a strictly
- * higher priority, and gives way to an equal one only when it yields.
+ * A lower number is a higher priority, and equal priorities run in the order
+ * they were queued. This only orders READY processes. The dispatch layer
+ * decides when the running one gives way.
  */
 
 #ifndef MAXRTOS_KERNEL_SCHEDULER_H
@@ -22,12 +19,7 @@
 #include "maxrtos/types.h"
 #include "maxrtos/kernel/waitlist.h"
 
-/**
- * @brief FIFO ready queue for a single priority level.
- *
- * Stores process IDs currently eligible for execution at the
- * associated priority.
- */
+/** @brief The READY processes of one priority, oldest first. */
 typedef struct
 {
     maxrtos_process_id_t items[ MAXRTOS_MAX_READY_PER_PRIORITY ];
@@ -35,14 +27,7 @@ typedef struct
     size_t count;
 } maxrtos_ready_queue_t;
 
-/**
- * @brief Scheduler state for one scheduling domain.
- *
- * Contains one FIFO ready queue for each supported process priority.
- *
- * The scheduler does not own process control blocks. Process storage
- * is maintained by the process-management subsystem.
- */
+/** @brief The ready queues of one partition. Process storage is not owned. */
 typedef struct maxrtos_scheduler_context_s
 {
     maxrtos_ready_queue_t queues[ MAXRTOS_MAX_PRIORITY + 1U ];
@@ -52,79 +37,46 @@ typedef struct maxrtos_scheduler_context_s
 } maxrtos_scheduler_context_t;
 
 /**
- * @brief Initialize a scheduler context.
+ * @brief Empty every ready queue.
  *
- * Clears all ready queues in the specified scheduler context.
- * Process control blocks are not modified.
- *
- * @param[out] ctx
- *     Scheduler context to initialize.
- *
- * @return
- *     MAXRTOS_OK if the context was initialized successfully.
- *     MAXRTOS_ERR_INVALID_ARG if ctx is NULL.
- *
- * @pre The process pool shall have been initialized.
+ * @return MAXRTOS_OK, or MAXRTOS_ERR_INVALID_ARG if ctx is NULL.
  */
 maxrtos_status_t maxrtos_scheduler_init( maxrtos_scheduler_context_t * ctx );
 
 /**
- * @brief Add a READY process to a scheduler context.
+ * @brief Queue a READY process at the tail of its priority's queue.
  *
- * Adds the specified process ID to the ready queue corresponding to
- * the process priority.
- *
- * @param[in,out] ctx
- *     Scheduler context.
- *
- * @param[in] id
- *     Process identifier.
+ * The process state is not changed.
  *
  * @return
- *     MAXRTOS_OK if the process was added successfully.
+ *     MAXRTOS_OK on success.
  *     MAXRTOS_ERR_INVALID_ARG if ctx is NULL.
- *     MAXRTOS_ERR_INVALID_ID if id does not identify an allocated
- *     process.
- *     MAXRTOS_ERR_INVALID_STATE if the process is not READY.
- *     MAXRTOS_ERR_QUEUE_FULL if the ready queue is full.
- *
- * The process shall be in the READY state. This function does not
- * modify the process state.
+ *     MAXRTOS_ERR_INVALID_ID if id is not an allocated process.
+ *     MAXRTOS_ERR_INVALID_STATE if it is not READY.
+ *     MAXRTOS_ERR_QUEUE_FULL if the queue is full.
  */
 maxrtos_status_t maxrtos_scheduler_add_process(
     maxrtos_scheduler_context_t * ctx,
     maxrtos_process_id_t id );
 
 /**
- * @brief Remove a process from a scheduler context.
+ * @brief Take a READY process out of its queue, keeping the order of the rest.
  *
- * Removes the specified process ID from its priority ready queue.
- *
- * @param[in,out] ctx
- *     Scheduler context.
- *
- * @param[in] id
- *     Process identifier.
+ * The process state is not changed.
  *
  * @return
- *     MAXRTOS_OK if the process was removed successfully.
+ *     MAXRTOS_OK on success.
  *     MAXRTOS_ERR_INVALID_ARG if ctx is NULL.
- *     MAXRTOS_ERR_INVALID_ID if id does not identify an allocated
- *     process.
- *     MAXRTOS_ERR_INVALID_STATE if the process is not READY.
- *     MAXRTOS_ERR_NOT_FOUND if the process is not present in the
- *     ready queue.
- *
- * The process shall be in the READY state when this function is
- * called. This function does not modify the process state.
+ *     MAXRTOS_ERR_INVALID_ID if id is not an allocated process.
+ *     MAXRTOS_ERR_INVALID_STATE if it is not READY.
+ *     MAXRTOS_ERR_NOT_FOUND if it is not queued.
  */
 maxrtos_status_t maxrtos_scheduler_remove_process(
     maxrtos_scheduler_context_t * ctx,
     maxrtos_process_id_t id );
 
-/* The ready-queue operations below are inline: the dispatcher calls them on
- * every context switch, and a call across translation units costs more than
- * the operation. */
+/* The operations below are inline because the dispatcher uses them on every
+ * context switch. */
 
 _Static_assert(
     MAXRTOS_MAX_PRIORITY < 32U,
@@ -191,25 +143,13 @@ static inline maxrtos_process_id_t maxrtos_scheduler_head(
 }
 
 /**
- * @brief Select the highest-priority READY process.
- *
- * Selects the READY process with the highest priority. If multiple
- * READY processes have the same priority, the process at the front
- * of the corresponding ready queue is selected.
- *
- * @param[in] ctx
- *     Scheduler context.
- *
- * @param[out] out_id
- *     Output location for the selected process identifier.
+ * @brief Peek at the process that would run next: the oldest of the highest
+ *        priority. Nothing is changed.
  *
  * @return
- *     MAXRTOS_OK if a READY process was selected.
+ *     MAXRTOS_OK on success.
  *     MAXRTOS_ERR_INVALID_ARG if ctx or out_id is NULL.
- *     MAXRTOS_ERR_QUEUE_EMPTY if no READY process is available.
- *
- * This function does not modify ready-queue membership, process
- * state, or processor execution state.
+ *     MAXRTOS_ERR_QUEUE_EMPTY if nothing is READY.
  */
 static inline maxrtos_status_t maxrtos_scheduler_next(
     maxrtos_scheduler_context_t const * ctx,
@@ -227,9 +167,7 @@ static inline maxrtos_status_t maxrtos_scheduler_next(
         }
         else
         {
-            /* Priority 0 is the highest, so the lowest set bit wins.
-             * Peek only. Selection does not remove the process from the
-             * ready queue or modify queue state. */
+            /* Priority 0 is the highest, so the lowest set bit wins. */
             uint32_t priority;
 
             priority = maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
@@ -261,14 +199,10 @@ static inline void maxrtos_scheduler_pop(
 }
 
 /**
- * @brief Remove and return the process maxrtos_scheduler_next() would pick.
+ * @brief Remove and return the process maxrtos_scheduler_next() would pick,
+ *        without looking it up or checking its state.
  *
- * Unlike maxrtos_scheduler_add_process() and _remove_process() this does
- * not look the process up or check its state: the caller (the dispatcher)
- * has already done both.
- *
- * @return MAXRTOS_OK, MAXRTOS_ERR_QUEUE_EMPTY if nothing is queued, or
- *         MAXRTOS_ERR_INVALID_ARG.
+ * @return MAXRTOS_OK, MAXRTOS_ERR_QUEUE_EMPTY, or MAXRTOS_ERR_INVALID_ARG.
  */
 static inline maxrtos_status_t maxrtos_scheduler_take_next(
     maxrtos_scheduler_context_t * ctx,
@@ -301,8 +235,8 @@ static inline maxrtos_status_t maxrtos_scheduler_take_next(
 }
 
 /**
- * @brief Queue a process at the tail of the queue for @p priority without
- *        looking it up or checking its state.
+ * @brief Queue a process at the tail for @p priority, without looking it up
+ *        or checking its state.
  *
  * @return MAXRTOS_OK, MAXRTOS_ERR_QUEUE_FULL, or MAXRTOS_ERR_INVALID_ARG.
  */
@@ -329,13 +263,8 @@ static inline maxrtos_status_t maxrtos_scheduler_enqueue(
 }
 
 /**
- * @brief Queue a process at the head of the queue for @p priority without
- *        looking it up or checking its state.
- *
- * Used for a process that was preempted: it stays the oldest READY process
- * of its priority and runs again before its equal-priority peers.
- *
- * @return MAXRTOS_OK, MAXRTOS_ERR_QUEUE_FULL, or MAXRTOS_ERR_INVALID_ARG.
+ * @brief Like maxrtos_scheduler_enqueue(), but at the head. For a preempted
+ *        process, which runs again before its equal-priority peers.
  */
 static inline maxrtos_status_t maxrtos_scheduler_enqueue_front(
     maxrtos_scheduler_context_t * ctx,
@@ -368,13 +297,7 @@ static inline maxrtos_status_t maxrtos_scheduler_enqueue_front(
     return status;
 }
 
-/**
- * @brief True if a READY process has a strictly higher priority than
- *        @p priority (a numerically lower value).
- *
- * This is the test for preemption: a running process of @p priority keeps the
- * CPU until this is true.
- */
+/** @brief True if a READY process outranks @p priority (a lower number). */
 static inline bool maxrtos_scheduler_has_higher(
     maxrtos_scheduler_context_t const * ctx,
     uint8_t priority )
@@ -383,20 +306,5 @@ static inline bool maxrtos_scheduler_has_higher(
            ( ( ctx->ready_mask & ( ( UINT32_C( 1 ) << priority ) - 1U ) ) !=
              0U );
 }
-
-/**
- * @brief Return the number of schedulable processes.
- *
- * @param[in] ctx
- *     Scheduler context.
- *
- * @return
- *     Number of process IDs currently present in the scheduler
- *     ready queues.
- *
- * This function does not modify scheduler state or process state.
- */
-size_t maxrtos_scheduler_process_count(
-    maxrtos_scheduler_context_t const * ctx );
 
 #endif /* MAXRTOS_KERNEL_SCHEDULER_H */

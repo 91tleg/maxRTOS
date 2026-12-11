@@ -10,6 +10,7 @@
 
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/queue_port.h"
+#include "maxrtos/kernel/waitlist.h"
 #include "maxrtos/queue_port.h"
 #include "maxrtos/timing.h"
 
@@ -352,16 +353,10 @@ static void test_a_blocked_process_that_misses_is_restarted_off_the_wait_list(
     SIM_EXPECT_EQ( s_wait_returned, 0U );
 
     /* Never on the wait list twice. */
+    if( process( 0U, 0U )->waitlist != NULL )
     {
-        maxrtos_queue_port_status_t port_status;
-
-        SIM_REQUIRE_EQ(
-            maxrtos_kernel_queue_port_get_status(
-                sim_system()->port_id[ 0 ],
-                sim_system()->process_id[ 0 ][ 0 ],
-                &port_status ),
-            MAXRTOS_OK );
-        SIM_EXPECT( port_status.waiting_receivers <= 1U );
+        SIM_EXPECT(
+            maxrtos_waitlist_count( process( 0U, 0U )->waitlist ) <= 1U );
     }
     SIM_EXPECT( s_peer_progress > 50U );
     sim_shutdown();

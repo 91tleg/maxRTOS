@@ -1,10 +1,6 @@
 /**
  * @file health_monitor.c
- * @brief Implementation of health-monitor fault classification and
- *        recovery policy services.
- *
- * Implements storage, validation, and retrieval of fault-recovery
- * policies used by the kernel fault-recovery service.
+ * @brief The recovery policy table.
  */
 
 #include <stddef.h>
@@ -12,8 +8,7 @@
 #include "maxrtos/kernel/health_monitor.h"
 #include "maxrtos/kernel/process.h"
 
-maxrtos_status_t maxrtos_hm_init(
-    maxrtos_health_monitor_t * hm )
+maxrtos_status_t maxrtos_hm_init( maxrtos_health_monitor_t * hm )
 {
     maxrtos_status_t status;
 
@@ -24,15 +19,13 @@ maxrtos_status_t maxrtos_hm_init(
         size_t partition_id;
         size_t fault_type;
 
-        for( partition_id = 0U;
-             partition_id < MAXRTOS_MAX_PARTITIONS;
+        for( partition_id = 0U; partition_id < MAXRTOS_MAX_PARTITIONS;
              partition_id++ )
         {
-            for( fault_type = 0U;
-                 fault_type < ( size_t ) MAXRTOS_FAULT_COUNT;
+            for( fault_type = 0U; fault_type < ( size_t ) MAXRTOS_FAULT_COUNT;
                  fault_type++ )
             {
-                hm->policy[ partition_id ][ fault_type ] = 
+                hm->policy[ partition_id ][ fault_type ] =
                     MAXRTOS_HM_ACTION_HALT_PARTITION;
             }
         }
@@ -53,8 +46,7 @@ maxrtos_status_t maxrtos_hm_set_policy(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( hm != NULL ) &&
-        ( partition_id < MAXRTOS_MAX_PARTITIONS ) &&
+    if( ( hm != NULL ) && ( partition_id < MAXRTOS_MAX_PARTITIONS ) &&
         ( fault_type < MAXRTOS_FAULT_COUNT ) &&
         ( action < MAXRTOS_HM_ACTION_COUNT ) )
     {
@@ -75,8 +67,7 @@ maxrtos_status_t maxrtos_hm_get_policy(
 
     status = MAXRTOS_ERR_INVALID_ARG;
 
-    if( ( hm != NULL ) &&
-        ( out_action != NULL ) &&
+    if( ( hm != NULL ) && ( out_action != NULL ) &&
         ( partition_id < MAXRTOS_MAX_PARTITIONS ) &&
         ( fault_type < MAXRTOS_FAULT_COUNT ) )
     {

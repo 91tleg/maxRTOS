@@ -32,9 +32,6 @@ typedef enum
     /* Partition state errors */
     MAXRTOS_ERR_PARTITION_HALTED,
 
-    /* Scheduling errors */
-    MAXRTOS_ERR_DEADLINE_EXCEEDED,
-
     MAXRTOS_PENDING,
 
     /* Generic operation errors. */

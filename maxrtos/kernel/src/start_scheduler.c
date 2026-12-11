@@ -1,9 +1,6 @@
 /**
  * @file start_scheduler.c
- * @brief Starts the MAXRTOS scheduler.
- *
- * This module provides the implementation for starting scheduler execution
- * from tick zero and obtaining the first process to execute.
+ * @brief Starts scheduler from tick zero and obtain the first process to run.
  */
 
 #include "maxrtos/kernel/start_scheduler.h"
@@ -34,7 +31,7 @@ maxrtos_status_t maxrtos_kernel_start_scheduler(
             maxrtos_kernel_tick_reset();
             maxrtos_kernel_rearm_all_timing();
 
-            status = maxrtos_kernel_dispatch_first(
+            status = maxrtos_kernel_dispatch_slot(
                 frame_schedule, partition_table, &first_id );
 
             if( status == MAXRTOS_OK )

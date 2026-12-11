@@ -13,6 +13,7 @@
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/tick.h"
+#include "test_support.h"
 
 #define STORAGE_SIZE   ( 128U )
 #define BOTH           ( UINT32_C( 1 ) << 0U )
@@ -191,18 +192,13 @@ static void test_create_fills_the_pool_and_numbers_ports_in_order( void )
 static void test_create_succeeds_and_starts_empty( void )
 {
     maxrtos_queue_port_id_t id;
-    maxrtos_queue_port_status_t st;
 
     reset_simple_world();
     id = make_port( 4U, 8U );
 
     assert( count_of( id ) == 0U );
-    assert( maxrtos_kernel_queue_port_get_status( id, 0U, &st ) == MAXRTOS_OK );
-    assert( st.message_size == 4U );
-    assert( st.capacity == 8U );
-    assert( st.nb_message == 0U );
-    assert( st.waiting_receivers == 0U );
-    assert( st.waiting_senders == 0U );
+    assert( blocked_on( MAXRTOS_IPC_OP_QUEUE_RECEIVE ) == 0U );
+    assert( blocked_on( MAXRTOS_IPC_OP_QUEUE_SEND ) == 0U );
 
     printf( "test_create_succeeds_and_starts_empty: PASS\n" );
 }
@@ -472,30 +468,17 @@ static maxrtos_process_id_t start_partition( maxrtos_partition_id_t partition )
 
 static size_t ready_count( maxrtos_partition_id_t partition )
 {
-    return maxrtos_scheduler_process_count(
-        &s_table.scheduler_ctx[ partition ] );
+    return queued_count( &s_table.scheduler_ctx[ partition ] );
 }
 
-static size_t waiting_receivers( maxrtos_process_id_t asker )
+static size_t waiting_receivers()
 {
-    maxrtos_queue_port_status_t st;
-
-    assert(
-        maxrtos_kernel_queue_port_get_status( s_port, asker, &st ) ==
-        MAXRTOS_OK );
-
-    return st.waiting_receivers;
+    return blocked_on( MAXRTOS_IPC_OP_QUEUE_RECEIVE );
 }
 
-static size_t waiting_senders( maxrtos_process_id_t asker )
+static size_t waiting_senders()
 {
-    maxrtos_queue_port_status_t st;
-
-    assert(
-        maxrtos_kernel_queue_port_get_status( s_port, asker, &st ) ==
-        MAXRTOS_OK );
-
-    return st.waiting_senders;
+    return blocked_on( MAXRTOS_IPC_OP_QUEUE_SEND );
 }
 
 /* A blocked receiver gets the message copied into its own buffer and
@@ -530,7 +513,7 @@ static void test_blocked_receiver_gets_message_from_sender( void )
     assert( s_table.current_id[ 0 ] == b );
     pcb_a = maxrtos_process_get( a );
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_BLOCKED );
-    assert( waiting_receivers( 0U ) == 1U );
+    assert( waiting_receivers() == 1U );
 
     tx = 0xA5A5F00DU;
     assert(
@@ -540,7 +523,7 @@ static void test_blocked_receiver_gets_message_from_sender( void )
 
     assert( rx == tx );
     assert( maxrtos_kernel_queue_port_count( s_port, 0U ) == 0U );
-    assert( waiting_receivers( 0U ) == 0U );
+    assert( waiting_receivers() == 0U );
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb_a->ipc_result_pending == true );
     assert( pcb_a->ipc_result == MAXRTOS_OK );
@@ -690,7 +673,7 @@ static void test_timed_wait_expires_with_timeout( void )
     assert( pcb_a->ipc_result == MAXRTOS_ERR_TIMEOUT );
     assert( pcb_a->waitlist == NULL );
     assert( pcb_a->wake_time == MAXRTOS_TIME_NONE );
-    assert( waiting_receivers( 0U ) == 0U );
+    assert( waiting_receivers() == 0U );
 
     /* Expiring again is a no-op. */
     assert( maxrtos_ipc_expire_timeouts( &s_table, now + 10U ) == 0U );
@@ -750,7 +733,7 @@ static void test_blocks_without_another_ready_process( void )
 
     assert( next_id == MAXRTOS_INVALID_PROCESS_ID );
     assert( maxrtos_process_get( a )->state == MAXRTOS_PROCESS_STATE_BLOCKED );
-    assert( waiting_receivers( 0U ) == 1U );
+    assert( waiting_receivers() == 1U );
 
     printf( "test_blocks_without_another_ready_process: PASS\n" );
 }
@@ -849,7 +832,6 @@ static void test_only_senders_send_and_only_receivers_receive( void )
     maxrtos_process_id_t b;
     maxrtos_process_id_t c;
     maxrtos_process_id_t next_id = 0U;
-    maxrtos_queue_port_status_t st;
     uint32_t v;
 
     /* 0 sends, 1 receives, 2 is not on the port. */
@@ -886,9 +868,6 @@ static void test_only_senders_send_and_only_receivers_receive( void )
             s_port, &v, 4U, 0U, &s_table, c, &next_id ) ==
         MAXRTOS_ERR_INVALID_ID );
     assert( maxrtos_kernel_queue_port_count( s_port, c ) == 0U );
-    assert(
-        maxrtos_kernel_queue_port_get_status( s_port, c, &st ) ==
-        MAXRTOS_ERR_INVALID_ID );
 
     /* None of the refused calls touched the queue: the one message is still
      * there, intact, for the receiver. */
@@ -948,7 +927,7 @@ static void test_a_refused_call_neither_blocks_nor_wakes( void )
             &next_id ) == MAXRTOS_ERR_INVALID_ID );
     assert( rx == 0xFFFFFFFFU );
     assert( maxrtos_process_get( b )->state == MAXRTOS_PROCESS_STATE_BLOCKED );
-    assert( waiting_receivers( a ) == 1U );
+    assert( waiting_receivers() == 1U );
 
     /* c is not blocked by a refused wait either. */
     assert(
@@ -961,8 +940,8 @@ static void test_a_refused_call_neither_blocks_nor_wakes( void )
             c,
             &next_id ) == MAXRTOS_ERR_INVALID_ID );
     assert( maxrtos_process_get( c )->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( waiting_receivers( a ) == 1U );
-    assert( waiting_senders( a ) == 0U );
+    assert( waiting_receivers() == 1U );
+    assert( waiting_senders() == 0U );
 
     /* The real sender still wakes it. */
     assert(
@@ -980,7 +959,6 @@ static void test_unknown_ids_and_processes_are_refused( void )
     maxrtos_process_id_t b;
     maxrtos_process_id_t c;
     maxrtos_process_id_t next_id = 0U;
-    maxrtos_queue_port_status_t st;
     uint32_t v;
 
     make_membership_world( PARTITIONS_0_1, PARTITIONS_0_1, &a, &b, &c );
@@ -1009,9 +987,6 @@ static void test_unknown_ids_and_processes_are_refused( void )
             a,
             &next_id ) == MAXRTOS_ERR_INVALID_ID );
     assert( maxrtos_kernel_queue_port_count( 1U, a ) == 0U );
-    assert(
-        maxrtos_kernel_queue_port_get_status( 1U, a, &st ) ==
-        MAXRTOS_ERR_INVALID_ID );
 
     /* No such process. */
     assert(
@@ -1030,9 +1005,6 @@ static void test_unknown_ids_and_processes_are_refused( void )
     assert( maxrtos_kernel_queue_port_count( s_port, 7U ) == 0U );
 
     /* Bad arguments are a different error from a refused port. */
-    assert(
-        maxrtos_kernel_queue_port_get_status( s_port, a, NULL ) ==
-        MAXRTOS_ERR_INVALID_ARG );
     assert(
         maxrtos_kernel_queue_port_send(
             s_port, NULL, 4U, 0U, &s_table, a, &next_id ) ==
@@ -1112,7 +1084,7 @@ static void test_a_halted_receiver_takes_no_message( void )
             &next_id ) == MAXRTOS_PENDING );
 
     halt_partition_of( peer );
-    assert( waiting_receivers( sender ) == 0U );
+    assert( waiting_receivers() == 0U );
 
     assert(
         maxrtos_kernel_queue_port_send(
@@ -1161,7 +1133,7 @@ static void test_a_halted_sender_delivers_no_message( void )
             &next_id ) == MAXRTOS_PENDING );
 
     halt_partition_of( peer );
-    assert( waiting_senders( receiver ) == 0U );
+    assert( waiting_senders() == 0U );
 
     /* What it had sent stays; the blocked send is dropped. */
     for( i = 0U; i < 2U; i++ )

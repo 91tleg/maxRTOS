@@ -57,18 +57,6 @@ static void build_system(
     sim_build( &spec );
 }
 
-static size_t reads_of( maxrtos_sampling_port_id_t port )
-{
-    maxrtos_sampling_port_status_t status;
-
-    SIM_REQUIRE_EQ(
-        maxrtos_kernel_sampling_port_get_status(
-            port, sim_system()->process_id[ 0 ][ 0 ], &status ),
-        MAXRTOS_OK );
-
-    return status.has_message ? 1U : 0U;
-}
-
 #define WRITES ( 300U )
 
 static volatile uint32_t s_writes_done;
@@ -168,7 +156,6 @@ static void test_reader_sees_the_latest_message_across_partitions( void )
     SIM_EXPECT_EQ( s_reread_differs, 0U );
 
     SIM_EXPECT_EQ( s_final_value, WRITES );
-    SIM_EXPECT_EQ( reads_of( SA ), 1U );
     SIM_EXPECT( !sim_halted() );
     SIM_EXPECT_EQ( sim_model_violations(), 0U );
 
@@ -194,8 +181,6 @@ static void empty_reader( void * arg )
 
 static void test_read_before_the_first_write_is_empty( void )
 {
-    maxrtos_sampling_port_status_t status;
-
     s_done = 0U;
     s_empty_read = MAXRTOS_OK;
 
@@ -207,11 +192,6 @@ static void test_read_before_the_first_write_is_empty( void )
     SIM_EXPECT_EQ( s_empty_read, MAXRTOS_ERR_QUEUE_EMPTY );
 
     SIM_EXPECT_EQ( s_empty_buffer, 0xFFFFFFFFU );
-    SIM_REQUIRE_EQ(
-        maxrtos_kernel_sampling_port_get_status(
-            SB, sim_system()->process_id[ 0 ][ 0 ], &status ),
-        MAXRTOS_OK );
-    SIM_EXPECT( !status.has_message );
 
     sim_shutdown();
 }

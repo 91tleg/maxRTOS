@@ -72,6 +72,25 @@ static maxrtos_status_t signal_on(
     return maxrtos_kernel_semaphore_signal( s, &s_table, caller );
 }
 
+/* The count, read as a process of the semaphore's partition. 0 if no process
+ * may read it. */
+static uint32_t count_of( maxrtos_semaphore_id_t id )
+{
+    maxrtos_semaphore_status_t st;
+
+    for( maxrtos_process_id_t p = 0U;
+         p < ( maxrtos_process_id_t ) MAXRTOS_MAX_PROCESSES;
+         p++ )
+    {
+        if( maxrtos_kernel_semaphore_get_status( id, p, &st ) == MAXRTOS_OK )
+        {
+            return st.current_value;
+        }
+    }
+
+    return 0U;
+}
+
 static maxrtos_process_state_t state_of( maxrtos_process_id_t id )
 {
     return maxrtos_process_get( id )->state;
@@ -100,6 +119,9 @@ static void test_create_validates_arguments( void )
 
     setup();
 
+    /* Its count is read through a process of the partition. */
+    ( void ) make_process( 0U, 5U );
+
     assert(
         maxrtos_semaphore_create( 0U, 0U, 1U, NULL ) ==
         MAXRTOS_ERR_INVALID_ARG );
@@ -117,7 +139,7 @@ static void test_create_validates_arguments( void )
     {
         assert(
             maxrtos_semaphore_create( 0U, 1U, 4U, &ids[ i ] ) == MAXRTOS_OK );
-        assert( maxrtos_kernel_semaphore_count( ids[ i ] ) == 1U );
+        assert( count_of( ids[ i ] ) == 1U );
     }
 
     assert(
@@ -138,9 +160,9 @@ static void test_wait_takes_units_and_polls_when_empty( void )
     test_run_as( &s_table, a );
 
     assert( wait_on( s, 0U, a, &next ) == MAXRTOS_OK );
-    assert( maxrtos_kernel_semaphore_count( s ) == 1U );
+    assert( count_of( s ) == 1U );
     assert( wait_on( s, 0U, a, &next ) == MAXRTOS_OK );
-    assert( maxrtos_kernel_semaphore_count( s ) == 0U );
+    assert( count_of( s ) == 0U );
 
     /* Empty: a poll fails without blocking. */
     assert( wait_on( s, 0U, a, &next ) == MAXRTOS_ERR_TIMEOUT );
@@ -161,11 +183,11 @@ static void test_signal_counts_up_to_the_maximum( void )
 
     assert( signal_on( s, a ) == MAXRTOS_OK );
     assert( signal_on( s, a ) == MAXRTOS_OK );
-    assert( maxrtos_kernel_semaphore_count( s ) == 2U );
+    assert( count_of( s ) == 2U );
 
     /* At the maximum a further signal is an error and changes nothing. */
     assert( signal_on( s, a ) == MAXRTOS_ERR_OVERFLOW );
-    assert( maxrtos_kernel_semaphore_count( s ) == 2U );
+    assert( count_of( s ) == 2U );
 
     printf( "test_signal_counts_up_to_the_maximum: PASS\n" );
 }
@@ -210,7 +232,7 @@ static void test_blocked_wait_receives_the_signalled_unit( void )
     /* Any process may signal (there is no owner). The unit goes to a
      * directly; the count stays zero. */
     assert( signal_on( s, b ) == MAXRTOS_OK );
-    assert( maxrtos_kernel_semaphore_count( s ) == 0U );
+    assert( count_of( s ) == 0U );
     pcb_b = maxrtos_process_get( a );
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb_b->ipc_result_pending == true );
@@ -264,7 +286,7 @@ static void test_waiters_served_by_priority_then_fifo( void )
 
     assert( signal_on( s, o ) == MAXRTOS_OK );
     assert( state_of( b ) == MAXRTOS_PROCESS_STATE_READY );
-    assert( maxrtos_kernel_semaphore_count( s ) == 0U );
+    assert( count_of( s ) == 0U );
 
     printf( "test_waiters_served_by_priority_then_fifo: PASS\n" );
 }
@@ -322,7 +344,7 @@ static void test_timed_wait_expires_and_leaves_wait_list( void )
 
     /* It no longer waits: the next signal is kept in the count. */
     assert( signal_on( s, b ) == MAXRTOS_OK );
-    assert( maxrtos_kernel_semaphore_count( s ) == 1U );
+    assert( count_of( s ) == 1U );
 
     printf( "test_timed_wait_expires_and_leaves_wait_list: PASS\n" );
 }
@@ -375,7 +397,7 @@ static void test_other_partition_and_bad_handles_rejected( void )
 
     assert( wait_on( s, 0U, other, &next ) == MAXRTOS_ERR_INVALID_ID );
     assert( signal_on( s, other ) == MAXRTOS_ERR_INVALID_ID );
-    assert( maxrtos_kernel_semaphore_count( s ) == 1U );
+    assert( count_of( s ) == 1U );
 
     assert(
         wait_on( MAXRTOS_MAX_SEMAPHORES, 0U, a, &next ) ==
@@ -402,8 +424,7 @@ static void test_other_partition_and_bad_handles_rejected( void )
     assert(
         maxrtos_kernel_semaphore_signal( s, NULL, a ) ==
         MAXRTOS_ERR_INVALID_ARG );
-    assert(
-        maxrtos_kernel_semaphore_count( MAXRTOS_INVALID_SEMAPHORE_ID ) == 0U );
+    assert( count_of( MAXRTOS_INVALID_SEMAPHORE_ID ) == 0U );
 
     printf( "test_other_partition_and_bad_handles_rejected: PASS\n" );
 }

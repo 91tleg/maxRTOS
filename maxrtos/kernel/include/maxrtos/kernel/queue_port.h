@@ -21,15 +21,6 @@
 #include "maxrtos/kernel/scheduler.h"
 #include "maxrtos/kernel/partition.h"
 
-typedef struct
-{
-    size_t message_size;
-    size_t capacity;
-    size_t nb_message;
-    size_t waiting_receivers;
-    size_t waiting_senders;
-} maxrtos_queue_port_status_t;
-
 /** @brief Release every port. */
 void maxrtos_queue_port_pool_init( void );
 
@@ -86,11 +77,5 @@ maxrtos_status_t maxrtos_kernel_queue_port_receive(
 size_t maxrtos_kernel_queue_port_count(
     maxrtos_queue_port_id_t id,
     maxrtos_process_id_t current_id );
-
-/** @brief Read the state of a port the caller may use. */
-maxrtos_status_t maxrtos_kernel_queue_port_get_status(
-    maxrtos_queue_port_id_t id,
-    maxrtos_process_id_t current_id,
-    maxrtos_queue_port_status_t * out_status );
 
 #endif /* MAXRTOS_KERNEL_QUEUE_PORT_H */

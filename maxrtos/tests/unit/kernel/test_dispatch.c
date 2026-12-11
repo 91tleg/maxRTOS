@@ -18,6 +18,7 @@
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/scheduler.h"
 #include "maxrtos/kernel/dispatch.h"
+#include "test_support.h"
 
 static uint8_t s_stacks[ MAXRTOS_MAX_PROCESSES ][ 64U ];
 static size_t s_next_stack;
@@ -119,7 +120,7 @@ static void test_boot_dispatch_no_prior_current( void )
 
     assert( pcb != NULL );
     assert( pcb->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 0U );
+    assert( queued_count( &s_ctx ) == 0U );
 
     printf( "test_boot_dispatch_no_prior_current: PASS\n" );
 }
@@ -152,7 +153,7 @@ static void test_current_continues_when_nothing_else_ready( void )
 
     assert( pcb != NULL );
     assert( pcb->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 0U );
+    assert( queued_count( &s_ctx ) == 0U );
 
     printf( "test_current_continues_when_nothing_else_ready: PASS\n" );
 }
@@ -223,14 +224,14 @@ static void test_normal_handoff_between_two_processes( void )
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_RUNNING );
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb_c->state == MAXRTOS_PROCESS_STATE_READY );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 2U );
+    assert( queued_count( &s_ctx ) == 2U );
 
     /* Rescheduling does not time slice: b keeps the CPU against its peer c
      * and against the lower-priority a, and nothing changes. */
     assert( maxrtos_kernel_dispatch( &s_ctx, b, &out ) == MAXRTOS_OK );
     assert( out == b );
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 2U );
+    assert( queued_count( &s_ctx ) == 2U );
 
     printf( "test_normal_handoff_between_two_processes: PASS\n" );
 }
@@ -279,8 +280,8 @@ static void test_dispatch_context_isolation( void )
 
     /* Dispatching ctx_a must never select a process queued in
      * ctx_b. */
-    assert( maxrtos_scheduler_process_count( &ctx_a ) == 0U );
-    assert( maxrtos_scheduler_process_count( &ctx_b ) == 1U );
+    assert( queued_count( &ctx_a ) == 0U );
+    assert( queued_count( &ctx_b ) == 1U );
 
     printf( "test_dispatch_context_isolation: PASS\n" );
 }
@@ -390,7 +391,7 @@ static void test_block_and_dispatch_empty_ready_queue( void )
 
     assert( pcb != NULL );
     assert( pcb->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 0U );
+    assert( queued_count( &s_ctx ) == 0U );
 
     printf( "test_block_and_dispatch_empty_ready_queue: PASS\n" );
 }
@@ -430,7 +431,7 @@ static void test_block_and_dispatch_blocks_current_and_runs_next( void )
 
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_READY );
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_RUNNING );
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 1U );
+    assert( queued_count( &s_ctx ) == 1U );
 
     /*
      * b blocks. a is removed from the READY queue and becomes
@@ -450,7 +451,7 @@ static void test_block_and_dispatch_blocks_current_and_runs_next( void )
     assert( pcb_a->state == MAXRTOS_PROCESS_STATE_RUNNING );
     assert( pcb_b->state == MAXRTOS_PROCESS_STATE_BLOCKED );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 0U );
+    assert( queued_count( &s_ctx ) == 0U );
 
     printf( "test_block_and_dispatch_blocks_current_and_runs_next: PASS\n" );
 }

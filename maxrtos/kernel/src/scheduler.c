@@ -1,12 +1,6 @@
 /**
  * @file scheduler.c
- * @brief Process scheduling and ready-queue management.
- *
- * Implements the scheduler interface declared in scheduler.h.
- *
- * The scheduler uses strict fixed-priority scheduling. Priority 0 is
- * the highest priority. Processes with equal priority are scheduled
- * in FIFO order.
+ * @brief The ready queues.
  */
 
 #include <stddef.h>
@@ -17,9 +11,7 @@
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/waitlist.h"
 
-/* Searches the queue for the specified process ID. If found, entries
- * after the removed process are shifted toward the head to preserve
- * FIFO ordering. */
+/* Entries after the removed one shift toward the head, keeping the order. */
 static maxrtos_status_t maxrtos_scheduler_queue_remove_id(
     maxrtos_ready_queue_t * queue,
     maxrtos_process_id_t id )
@@ -162,24 +154,4 @@ maxrtos_status_t maxrtos_scheduler_remove_process(
     }
 
     return status;
-}
-
-size_t maxrtos_scheduler_process_count(
-    maxrtos_scheduler_context_t const * ctx )
-{
-    size_t count;
-
-    count = 0U;
-
-    if( ctx != NULL )
-    {
-        size_t priority;
-
-        for( priority = 0U; priority <= MAXRTOS_MAX_PRIORITY; priority++ )
-        {
-            count += ctx->queues[ priority ].count;
-        }
-    }
-
-    return count;
 }

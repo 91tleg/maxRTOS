@@ -8,6 +8,7 @@
 
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/partition.h"
+#include "test_support.h"
 
 static uint8_t s_stacks[ MAXRTOS_MAX_PROCESSES ][ 64U ];
 static size_t s_next_stack = 0U;
@@ -108,11 +109,9 @@ static void test_add_process_routes_to_own_partition_context( void )
 
     assert( maxrtos_partition_add_process( &table, p1_proc ) == MAXRTOS_OK );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 0U ] ) == 1U );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 1U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 1U ] ) == 1U );
 
     printf( "test_add_process_routes_to_own_partition_context: PASS\n" );
 }
@@ -245,8 +244,7 @@ static void test_dispatch_partitions_are_independent( void )
 
     assert( table.current_id[ 1U ] == MAXRTOS_INVALID_PROCESS_ID );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 1U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 1U ] ) == 1U );
 
     printf( "test_dispatch_partitions_are_independent: PASS\n" );
 }
@@ -305,15 +303,13 @@ static void test_ready_process_sets_ready_and_adds_to_queue( void )
         maxrtos_process_set_state( id, MAXRTOS_PROCESS_STATE_BLOCKED ) ==
         MAXRTOS_OK );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0U ] ) == 0U );
+    assert( queued_count( &table.scheduler_ctx[ 0U ] ) == 0U );
 
     assert( maxrtos_partition_ready_process( &table, 0U, id ) == MAXRTOS_OK );
 
     assert( pcb->state == MAXRTOS_PROCESS_STATE_READY );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 0U ] ) == 1U );
 
     printf( "test_ready_process_sets_ready_and_adds_to_queue: PASS\n" );
 }
@@ -333,11 +329,9 @@ static void test_ready_process_uses_specified_partition_context( void )
 
     assert( maxrtos_partition_ready_process( &table, 1U, id ) == MAXRTOS_OK );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0U ] ) == 0U );
+    assert( queued_count( &table.scheduler_ctx[ 0U ] ) == 0U );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 1U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 1U ] ) == 1U );
 
     printf( "test_ready_process_uses_specified_partition_context: PASS\n" );
 }
@@ -487,8 +481,7 @@ static void test_block_and_dispatch_blocks_current_and_runs_next( void )
 
     assert( table.current_id[ 0U ] == running_id );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0U ] ) == 0U );
+    assert( queued_count( &table.scheduler_ctx[ 0U ] ) == 0U );
 
     printf( "test_block_and_dispatch_blocks_current_and_runs_next: PASS\n" );
 }
@@ -521,8 +514,7 @@ static void test_block_and_dispatch_does_not_change_other_partition( void )
     assert( table.current_id[ 0U ] == MAXRTOS_INVALID_PROCESS_ID );
     assert( table.current_id[ 1U ] == MAXRTOS_INVALID_PROCESS_ID );
 
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 1U ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 1U ] ) == 1U );
 
     printf( "test_block_and_dispatch_does_not_change_other_partition: PASS\n" );
 }
@@ -570,8 +562,7 @@ static void test_set_priority_moves_queued_process( void )
     /* a now outranks b, and is in the queue exactly once. */
     assert( maxrtos_partition_dispatch( &table, 0U, &out ) == MAXRTOS_OK );
     assert( out == a );
-    assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0 ] ) == 1U );
+    assert( queued_count( &table.scheduler_ctx[ 0 ] ) == 1U );
 
     printf( "test_set_priority_moves_queued_process: PASS\n" );
 }
@@ -641,7 +632,7 @@ static void test_set_priority_full_queue_keeps_old_priority( void )
         MAXRTOS_ERR_QUEUE_FULL );
     assert( maxrtos_process_get( a )->priority == 5U );
     assert(
-        maxrtos_scheduler_process_count( &table.scheduler_ctx[ 0 ] ) ==
+        queued_count( &table.scheduler_ctx[ 0 ] ) ==
         MAXRTOS_MAX_READY_PER_PRIORITY + 1U );
 
     /* Still queued at its old priority: drain the others, then a runs. */
