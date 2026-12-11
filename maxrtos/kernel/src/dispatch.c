@@ -82,8 +82,7 @@ maxrtos_status_t maxrtos_kernel_dispatch(
                  * so the lowest set bit wins. */
                 next_priority =
                     maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
-                next_id = ctx->queues[ next_priority ]
-                              .items[ ctx->queues[ next_priority ].head ];
+                next_id = maxrtos_scheduler_head( ctx, next_priority );
 
                 next_pcb = maxrtos_process_get( next_id );
                 take_over = true;
