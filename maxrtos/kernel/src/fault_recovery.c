@@ -8,27 +8,13 @@
 
 #include "maxrtos/config.h"
 #include "maxrtos/kernel/fault_recovery.h"
+#include "maxrtos/kernel/ipc_block.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/scheduler.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
-#include "maxrtos/kernel/waitlist.h"
-
-static void maxrtos_fault_recovery_cancel_wait(
-    maxrtos_process_control_block_t * pcb )
-{
-    if( pcb->waitlist != NULL )
-    {
-        ( void ) maxrtos_waitlist_remove( pcb->waitlist, pcb->id );
-    }
-
-    pcb->waitlist = NULL;
-    pcb->wake_time = MAXRTOS_TIME_NONE;
-    pcb->ipc_operation.kind = MAXRTOS_IPC_OP_NONE;
-    pcb->ipc_result_pending = false;
-}
 
 /* The faulting process may be running, ready or blocked (a deadline miss). */
 static maxrtos_status_t maxrtos_fault_recovery_restart(
@@ -64,7 +50,8 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
     }
     else if( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED )
     {
-        maxrtos_fault_recovery_cancel_wait( pcb );
+        maxrtos_ipc_cancel_wait( pcb );
+        pcb->ipc_result_pending = false;
 
         /* A mutex holder may have been raised for it. */
         maxrtos_kernel_mutex_refresh_priorities( table );
@@ -123,7 +110,8 @@ static void maxrtos_fault_recovery_halt(
         if( ( pcb != NULL ) && ( pcb->partition_id == partition_id ) &&
             ( pcb->waitlist != NULL ) )
         {
-            maxrtos_fault_recovery_cancel_wait( pcb );
+            maxrtos_ipc_cancel_wait( pcb );
+            pcb->ipc_result_pending = false;
         }
     }
 }

@@ -30,6 +30,12 @@ maxrtos_status_t maxrtos_ipc_block_current(
     maxrtos_process_id_t * out_next_id );
 
 /**
+ * @brief Take a process off the wait list it is on, if any, and clear its
+ *        wait: the IPC operation and the timeout.
+ */
+void maxrtos_ipc_cancel_wait( maxrtos_process_control_block_t * pcb );
+
+/**
  * @brief Take the first waiter off waitlist. It stays BLOCKED until
  *        maxrtos_ipc_resolve().
  */
@@ -39,7 +45,7 @@ maxrtos_status_t maxrtos_ipc_wake_one(
     maxrtos_ipc_operation_t * out_op );
 
 /** @brief Like maxrtos_ipc_wake_one(), for the given waiter. */
-maxrtos_status_t maxrtos_ipc_timeout_current(
+maxrtos_status_t maxrtos_ipc_take_waiter(
     maxrtos_waitlist_t * waitlist,
     maxrtos_process_id_t id,
     maxrtos_ipc_operation_t * out_op );
