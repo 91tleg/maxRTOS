@@ -14,26 +14,10 @@
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/scheduler.h"
 
-/* True if a READY process of priority @p next may take the CPU from a
- * RUNNING one of priority @p current.
- *
- * A higher priority (a numerically lower value) always may: that is
- * preemption. An equal one may only if @p yield is set, since there is no time
- * slice: the running process keeps the CPU until it blocks, waits, or gives
- * way to its peers. A lower priority never may. */
-static bool maxrtos_dispatch_takes_over(
-    uint32_t next,
-    uint32_t current,
-    bool yield )
-{
-    return yield ? ( next <= current ) : ( next < current );
-}
-
-static maxrtos_status_t maxrtos_dispatch_select(
+maxrtos_status_t maxrtos_kernel_dispatch(
     maxrtos_scheduler_context_t * ctx,
     maxrtos_process_id_t current_id,
-    maxrtos_process_id_t * out_next_id,
-    bool yield )
+    maxrtos_process_id_t * out_next_id )
 {
     maxrtos_status_t status;
 
@@ -114,10 +98,9 @@ static maxrtos_status_t maxrtos_dispatch_select(
                 }
                 else if(
                     ( current_pcb != NULL ) &&
-                    !maxrtos_dispatch_takes_over(
-                        next_priority, current_pcb->priority, yield ) )
+                    ( next_priority >= current_pcb->priority ) )
                 {
-                    /* The running process keeps the CPU; nothing changes. */
+                    /* Only a higher priority preempts: no time slicing. */
                     take_over = false;
                     *out_next_id = current_id;
                 }
@@ -140,18 +123,11 @@ static maxrtos_status_t maxrtos_dispatch_select(
                     }
                     else
                     {
-                        /* The outgoing process becomes READY. Giving way
-                         * puts it behind its peers; being preempted leaves
-                         * it the oldest at its priority, so it runs again
-                         * before them. */
+                        /* Preempted, it stays the oldest at its priority. */
                         current_pcb->state = MAXRTOS_PROCESS_STATE_READY;
 
-                        status =
-                            yield
-                                ? maxrtos_scheduler_enqueue(
-                                      ctx, current_id, current_pcb->priority )
-                                : maxrtos_scheduler_enqueue_front(
-                                      ctx, current_id, current_pcb->priority );
+                        status = maxrtos_scheduler_enqueue_front(
+                            ctx, current_id, current_pcb->priority );
 
                         if( status != MAXRTOS_OK )
                         {
@@ -180,22 +156,6 @@ static maxrtos_status_t maxrtos_dispatch_select(
     }
 
     return status;
-}
-
-maxrtos_status_t maxrtos_kernel_dispatch(
-    maxrtos_scheduler_context_t * ctx,
-    maxrtos_process_id_t current_id,
-    maxrtos_process_id_t * out_next_id )
-{
-    return maxrtos_dispatch_select( ctx, current_id, out_next_id, false );
-}
-
-maxrtos_status_t maxrtos_kernel_dispatch_yield(
-    maxrtos_scheduler_context_t * ctx,
-    maxrtos_process_id_t current_id,
-    maxrtos_process_id_t * out_next_id )
-{
-    return maxrtos_dispatch_select( ctx, current_id, out_next_id, true );
 }
 
 maxrtos_status_t maxrtos_kernel_block_and_dispatch(

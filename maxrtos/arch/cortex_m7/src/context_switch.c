@@ -222,8 +222,7 @@ __attribute__( ( flatten ) ) maxrtos_process_control_block_t *
 maxrtos_arch_yield( maxrtos_process_control_block_t * current )
 {
     maxrtos_process_control_block_t * const next =
-        maxrtos_partition_yield_current(
-            maxrtos_arch_get_partition_table(), current );
+        maxrtos_partition_yield( maxrtos_arch_get_partition_table(), current );
 
     if( next != NULL )
     {

@@ -283,7 +283,7 @@ static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
     if( current_pcb != NULL )
     {
         maxrtos_process_control_block_t * const next_pcb =
-            maxrtos_partition_yield_current(
+            maxrtos_partition_yield(
                 maxrtos_arch_get_partition_table(), current_pcb );
 
         if( next_pcb != NULL )
