@@ -14,6 +14,10 @@
 
 #define RUN_TICKS ( 5000UL )
 
+/* The first tick's handler runs longer than the rest, which delays the first
+ * poll, so measure from the second. */
+#define FIRST_TICK ( 2UL )
+
 #define NOMINAL_CYCLES ( TARGET_CPU_HZ / TARGET_TICK_HZ )
 
 #define DEMCR      ( *( volatile uint32_t * ) 0xE000EDFCUL )
@@ -61,11 +65,11 @@ int emu_test_poll( uint32_t tick )
     uint32_t const now = DWT_CYCCNT;
     int result = EMU_RUNNING;
 
-    if( tick == 1U )
+    if( tick == FIRST_TICK )
     {
         s_first = now;
     }
-    else
+    else if( tick > FIRST_TICK )
     {
         uint32_t const delta = now - s_previous;
 
@@ -78,6 +82,10 @@ int emu_test_poll( uint32_t tick )
                 "cycles in one tick", delta, NOMINAL_CYCLES );
         }
     }
+    else
+    {
+        /* not measured */
+    }
 
     s_previous = now;
 
@@ -85,7 +93,7 @@ int emu_test_poll( uint32_t tick )
     {
         uint32_t const elapsed = now - s_first;
         uint32_t const expected =
-            ( uint32_t ) ( ( RUN_TICKS - 1U ) * NOMINAL_CYCLES );
+            ( uint32_t ) ( ( RUN_TICKS - FIRST_TICK ) * NOMINAL_CYCLES );
         uint32_t const slack = NOMINAL_CYCLES / 4U;
 
         if( ( elapsed > ( expected + slack ) ) ||

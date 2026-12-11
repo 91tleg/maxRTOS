@@ -35,9 +35,10 @@
 #define AP_RW      ( 3UL )
 #define AP_RO      ( 6UL )
 
-/* Memory attributes mpu_hw.c gives every region: normal, write-back, TEX 0,
- * C 1, B 1, not shareable. */
-#define RASR_ATTRIBUTES ( ( 1UL << 17U ) | ( 1UL << 16U ) )
+/* Memory type (RASR.C and RASR.B): write-back for memory, Device for
+ * peripherals. TEX and S are 0. */
+#define RASR_NORMAL ( ( 1UL << 17U ) | ( 1UL << 16U ) )
+#define RASR_DEVICE ( 1UL << 16U )
 
 #define SAMPLES_PER_PARTITION ( 30U )
 
@@ -51,15 +52,16 @@ typedef struct
     uint32_t size;
     uint32_t ap;
     bool executable;
+    uint32_t type;
 } background_t;
 
 /* Keep in step with REGIONS in retarget_module.py. */
 static background_t const k_background[] = {
-    { 0U, TARGET_FLASH_BASE, TARGET_FLASH_SIZE, AP_RO, true },
-    { 1U, TARGET_AHB4_BASE, TARGET_AHB4_SIZE, AP_PRIV_RW, false },
-    { 2U, TARGET_DTCM_BASE, TARGET_DTCM_SIZE, AP_PRIV_RW, false },
-    { 3U, TARGET_SRAM_BASE, TARGET_SRAM_SIZE, AP_PRIV_RW, false },
-    { 5U, EMU_RESULTS_BASE, EMU_RESULTS_SIZE, AP_RW, false },
+    { 0U, TARGET_FLASH_BASE, TARGET_FLASH_SIZE, AP_RO, true, RASR_NORMAL },
+    { 1U, TARGET_AHB4_BASE, TARGET_AHB4_SIZE, AP_PRIV_RW, false, RASR_DEVICE },
+    { 2U, TARGET_DTCM_BASE, TARGET_DTCM_SIZE, AP_PRIV_RW, false, RASR_NORMAL },
+    { 3U, TARGET_SRAM_BASE, TARGET_SRAM_SIZE, AP_PRIV_RW, false, RASR_NORMAL },
+    { 5U, EMU_RESULTS_BASE, EMU_RESULTS_SIZE, AP_RW, false, RASR_NORMAL },
 };
 
 #define BACKGROUND_COUNT                                                       \
@@ -108,10 +110,11 @@ static uint32_t size_field( uint32_t size )
 static uint32_t rasr_for(
     uint32_t size,
     uint32_t ap,
-    bool executable )
+    bool executable,
+    uint32_t type )
 {
-    return RASR_ENABLE | ( size_field( size ) << 1U ) | RASR_ATTRIBUTES |
-           ( ap << 24U ) | ( executable ? 0UL : RASR_XN );
+    return RASR_ENABLE | ( size_field( size ) << 1U ) | type | ( ap << 24U ) |
+           ( executable ? 0UL : RASR_XN );
 }
 
 /* Check one region against what it should hold. A base of 0 with enabled
@@ -194,7 +197,8 @@ static int check_partition( uint32_t partition )
                     rasr_for(
                         k_background[ i ].size,
                         k_background[ i ].ap,
-                        k_background[ i ].executable ) );
+                        k_background[ i ].executable,
+                        k_background[ i ].type ) );
             }
         }
 
@@ -211,7 +215,7 @@ static int check_partition( uint32_t partition )
             MAXRTOS_MPU_PARTITION_REGION,
             true,
             domain_base,
-            rasr_for( domain_size, AP_RW, false ) );
+            rasr_for( domain_size, AP_RW, false, RASR_NORMAL ) );
     }
 
     /* Nothing above the partition region: a port is not memory a partition
