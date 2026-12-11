@@ -38,7 +38,7 @@ static maxrtos_status_t take_frame_position(
     return status;
 }
 
-maxrtos_status_t maxrtos_kernel_dispatch_first(
+maxrtos_status_t maxrtos_kernel_dispatch_slot(
     maxrtos_frame_schedule_t const * sched,
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t * out_next_id )
@@ -61,10 +61,6 @@ maxrtos_status_t maxrtos_kernel_on_tick(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t * out_next_id )
 {
-    maxrtos_status_t status;
-    maxrtos_partition_id_t active_partition_id;
-
-    status = take_frame_position( sched, &active_partition_id );
     s_now += ( maxrtos_time_t ) s_tick_period_ns;
 
     /* These scan every process, so only run when something is due. */
@@ -81,13 +77,7 @@ maxrtos_status_t maxrtos_kernel_on_tick(
         maxrtos_kernel_timing_refresh_due();
     }
 
-    if( status == MAXRTOS_OK )
-    {
-        status = maxrtos_partition_dispatch(
-            table, active_partition_id, out_next_id );
-    }
-
-    return status;
+    return maxrtos_kernel_dispatch_slot( sched, table, out_next_id );
 }
 
 maxrtos_status_t maxrtos_kernel_time_after(
