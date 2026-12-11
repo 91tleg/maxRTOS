@@ -1,1 +1,2 @@
 **/tests/** linguist-vendored
+*.inc linguist-language=Assembly

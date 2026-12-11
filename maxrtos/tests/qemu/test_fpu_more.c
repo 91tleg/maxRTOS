@@ -8,18 +8,16 @@
  *
  * - control_main (privileged) holds a pattern across timed waits that tick
  *   wakes.
- * - control_aux (privileged) starts by clearing CONTROL.FPCA, which only
- *   privileged code can, and spinning: when the tick preempts it the hardware
- *   stacks a basic frame, which the context switch cannot save as the context
- *   every process has. It must be handled as a fault and the process
- *   restarted, not saved wrongly. From its second life it is a worker that
- *   alternates yield and timed wait.
+ * - control_aux (privileged) starts by using the FPU, giving up the state by
+ *   clearing CONTROL.FPCA, which only privileged code can, and spinning past
+ *   the end of its slot: it is switched like a process that never used the
+ *   FPU. It then becomes a worker that yields.
  * - application_main holds a pattern across long loops the slot end
  *   interrupts and yields.
  * - application_aux waits a while, then makes its first FPU instruction: the
  *   registers must hold zero, whatever the others left in them.
  *
- * No process may be restarted except control_aux's first life.
+ * No process may be restarted.
  */
 
 #include "fpu_test.h"
@@ -44,8 +42,7 @@ enum
     R_D_LEAKS,
     R_STATUS_ERR,
     R_POLL_TICK,
-    R_SPIN_FIRST,
-    R_SPIN_LAST,
+    R_SPUN,
     R_FIRST_ERR_WHO,
     R_FIRST_ERR_REG,
     R_FIRST_ERR_GOT,
@@ -113,38 +110,26 @@ static void control_main( void * arg )
 static void control_aux( void * arg )
 {
     uint32_t control;
+    uint32_t start;
 
     ( void ) arg;
 
-    if( EMU_RES[ R_B_ENTRIES ] == 0U )
-    {
-        EMU_RES[ R_B_ENTRIES ] = 1U;
+    /* Use the FPU, then give up the state. */
+    __asm volatile( "vmov s0, %0" : : "r"( 0U ) : "s0" );
+    __asm volatile( "mrs %0, control" : "=r"( control ) );
+    __asm volatile( "msr control, %0\n\t"
+                    "isb"
+                    :
+                    : "r"( control & ~CONTROL_FPCA )
+                    : "memory" );
 
-        /* Use the FPU, then give up the state: FPCA clear. The exception
-         * that preempts this loop stacks a basic frame. The loop records the
-         * tick it last ran at, so the test can see how soon the process was
-         * stopped. Its stack pointer is in the middle of its stack, where a
-         * basic frame is no reason for the stack bounds to refuse it. */
-        EMU_RES[ R_SPIN_FIRST ] = EMU_RES[ R_POLL_TICK ];
-        __asm volatile( "vmov s0, %1\n\t"
-                        "mov sp, %5\n\t"
-                        "mrs %0, control\n\t"
-                        "bic %0, %0, %2\n\t"
-                        "msr control, %0\n\t"
-                        "isb\n\t"
-                        "1: ldr %0, [%3]\n\t"
-                        "str %0, [%4]\n\t"
-                        "b 1b"
-                        : "=&r"( control )
-                        : "r"( 1U ),
-                          "i"( CONTROL_FPCA ),
-                          "r"( &EMU_RES[R_POLL_TICK] ),
-                          "r"( &EMU_RES[R_SPIN_LAST] ),
-                          "r"( ( uint32_t ) maxrtos_stack_control_aux + 512U )
-                        : "s0", "cc", "memory" );
+    start = EMU_RES[ R_POLL_TICK ];
+
+    while( ( EMU_RES[ R_POLL_TICK ] - start ) < 8U )
+    {
     }
 
-    EMU_RES[ R_B_ENTRIES ]++;
+    EMU_RES[ R_SPUN ] = 1U;
     worker( 2U, R_B_ENTRIES, R_B_ITER, R_B_ERR, 0U );
 }
 
@@ -194,10 +179,9 @@ int emu_test_poll( uint32_t tick )
           EMU_RES[ R_STATUS_ERR ] ) == 0U,
         "FPU state corrupted or leaked, or a bad status (see R_FIRST_ERR_*)" );
 
-    /* Only control_aux's first life ends in a restart. The fault is the
-     * context switch's own, not an exception the fault handlers record. */
     CHECK(
-        ( EMU_RES[ R_A_ENTRIES ] <= 1U ) && ( EMU_RES[ R_C_ENTRIES ] <= 1U ) &&
+        ( EMU_RES[ R_A_ENTRIES ] <= 1U ) && ( EMU_RES[ R_B_ENTRIES ] <= 1U ) &&
+            ( EMU_RES[ R_C_ENTRIES ] <= 1U ) &&
             ( EMU_RES[ R_D_ENTRIES ] <= 1U ),
         "a process that did nothing wrong was restarted" );
     CHECK(
@@ -207,17 +191,9 @@ int emu_test_poll( uint32_t tick )
     if( ( EMU_RES[ R_A_ITER ] > 30U ) && ( EMU_RES[ R_B_ITER ] > 30U ) &&
         ( EMU_RES[ R_C_ITER ] > 30U ) && ( EMU_RES[ R_D_ITER ] > 15U ) )
     {
-        /* control_aux ran its first life, was restarted, and ran again. */
         CHECK(
-            EMU_RES[ R_B_ENTRIES ] >= 2U,
-            "the process that cleared FPCA was not restarted" );
-
-        /* It was stopped when the tick first preempted it, not after it had
-         * been resumed with a frame of the wrong size: the control partition's
-         * slot is five ticks. */
-        CHECK(
-            ( EMU_RES[ R_SPIN_LAST ] - EMU_RES[ R_SPIN_FIRST ] ) <= 5U,
-            "the process that cleared FPCA was resumed" );
+            EMU_RES[ R_SPUN ] == 1U,
+            "the process that cleared FPCA did not resume" );
 
         return EMU_PASS;
     }

@@ -3,33 +3,27 @@
  * @brief Cortex-M7 context-switch interface.
  *
  * Provides the architecture-specific interface for process stack
- * initialization, context-switch state management, and PendSV-based
- * context switching.
+ * initialization, context-switch state management, and context switching, by
+ * PendSV or, for a yield, by the SVC handler.
  *
- * FPU. Every process may use the FPU, and the kernel makes sure nothing it
- * leaves there reaches another process. Access is granted at initialization
- * (CPACR) with automatic state (ASPEN) and lazy stacking (LSPEN). Every
- * process has the same saved context: s16-s31 and r4-r11 saved by the PendSV
- * handler, and the extended exception frame (r0-r3, r12, lr, pc, xPSR, s0-s15,
- * FPSCR) stacked by the hardware, 50 words (200 bytes) in all. A new or
- * restarted process has a context of zeros, so it starts with every FPU
- * register and FPSCR cleared, and a switch replaces the whole FPU state, so
- * one process's values are never visible to the next.
+ * FPU. Every process may use the FPU, and what it leaves there never reaches
+ * another process. A process has no FPU state until its first FPU
+ * instruction, and a switch saves nothing for it. Switching from a process
+ * with FPU state to one without wipes the registers. A privileged process
+ * that clears CONTROL.FPCA itself gives up that protection for its own
+ * values.
  *
- * Stack. Each process needs room for that context, and for the 104-byte
- * exception frame its own system calls and interrupts stack, on top of what it
- * uses itself. The PendSV handler checks the saved stack pointer against
- * the stack the process was given before it writes the context, and handles a
- * process that left it as having faulted (see maxrtos_arch_context_invalid()),
- * so a process that overflows or moves its stack cannot make the handler
- * overwrite someone else's memory. The code generator rejects stacks too
- * small for a context.
+ * Stack. Each process needs room for its saved context and for the exception
+ * frame its system calls and interrupts stack: 68 bytes, or 204 with FPU
+ * state. The handlers check the stack pointer against the process's stack
+ * before they write the context, and handle a process that left it as having
+ * faulted (see maxrtos_arch_context_invalid()), so a process that overflows or
+ * moves its stack cannot make them overwrite someone else's memory.
  *
  * Handlers. The kernel's own exception handlers (SysTick, SVC, PendSV) are
  * compiled soft-float and never touch the FPU registers. An application
- * interrupt handler may use the FPU: with lazy stacking the hardware preserves
- * the interrupted code's s0-s15 and FPSCR, and the compiler preserves
- * s16-s31.
+ * interrupt handler may use the FPU, but what it leaves in the registers may
+ * be read by a process without FPU state.
  */
 
 #ifndef MAXRTOS_ARCH_CORTEX_M7_CONTEXT_SWITCH_H
@@ -48,7 +42,7 @@ extern maxrtos_process_control_block_t * g_maxrtos_next_pcb;
  * Called by the PendSV handler, with interrupts masked, before it writes
  * anything to the outgoing process's stack, when that process's stack pointer
  * is not inside the stack it was given (or leaves too little room for the
- * context, or the process cleared its FPU state). Applying the health monitor
+ * context). Applying the health monitor
  * policy for a memory access fault to the process discards the context and
  * names the next process. If the policy lets the process continue there is
  * nothing valid to continue with, and the kernel stops through
@@ -124,6 +118,23 @@ maxrtos_process_control_block_t * maxrtos_arch_get_current_pcb( void );
  *     NULL if no switch has been requested.
  */
 maxrtos_process_control_block_t * maxrtos_arch_get_next_pcb( void );
+
+/**
+ * @brief Make the kernel's part of a yield, for the SVC handler.
+ *
+ * Chooses the next process and delivers its blocking call's result. The MPU
+ * and privilege need no change, since it is in the same partition.
+ *
+ * @param[in,out] current
+ *     The running process.
+ *
+ * @return
+ *     The process to switch to, or NULL if @p current keeps the CPU.
+ *
+ * Not for application use.
+ */
+maxrtos_process_control_block_t * maxrtos_arch_yield(
+    maxrtos_process_control_block_t * current );
 
 /**
  * @brief Prepare the hardware and the process for its restore.

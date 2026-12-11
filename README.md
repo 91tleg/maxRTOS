@@ -43,8 +43,8 @@ which halts. Define your own to log or reset.
 
 ## Floating point
 
-Processes can use the FPU, and the kernel saves its registers on every context
-switch. Compile files that use it with:
+Processes can use the FPU. The kernel saves its registers only for processes
+that have used it. Compile files that use it with:
 
 ```
 -mfpu=fpv5-d16 -mfloat-abi=softfp -fno-lto

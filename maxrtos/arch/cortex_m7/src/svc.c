@@ -32,6 +32,13 @@
  * for the larger register save and stack frame. */
 #define MAXRTOS_SVC_NOINLINE __attribute__( ( noinline ) )
 
+/* For the handoff paths: inline everything they call. */
+#define MAXRTOS_SVC_FLATTEN __attribute__( ( flatten ) )
+
+_Static_assert(
+    ( uint32_t ) MAXRTOS_SVC_YIELD == 0U,
+    "svc.S expects yield to be 0" );
+
 /* r0-r3, r12, lr, pc and xPSR. */
 #define MAXRTOS_SVC_FRAME_BYTES ( 32U )
 
@@ -265,38 +272,24 @@ static void maxrtos_arch_svc_invalid( void )
     maxrtos_arch_fatal();
 }
 
+/* SVC_Handler usually switches on a yield itself (maxrtos_arch_yield()). This
+ * is for a caller it could not, whose context PendSV will check. */
 static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
 {
-    maxrtos_process_control_block_t const * current_pcb;
+    maxrtos_process_control_block_t * const current_pcb =
+        maxrtos_arch_get_current_pcb();
 
     ( void ) stacked_args;
 
-    current_pcb = maxrtos_arch_get_current_pcb();
-
     if( current_pcb != NULL )
     {
-        maxrtos_status_t status;
-        maxrtos_process_id_t next_id;
-        bool switch_needed;
+        maxrtos_process_control_block_t * const next_pcb = maxrtos_kernel_yield(
+            maxrtos_arch_get_partition_table(), current_pcb );
 
-        status = maxrtos_kernel_yield(
-            maxrtos_arch_get_partition_table(),
-            current_pcb->partition_id,
-            current_pcb->id,
-            &next_id,
-            &switch_needed );
-
-        if( ( status == MAXRTOS_OK ) && ( switch_needed == true ) )
+        if( next_pcb != NULL )
         {
-            maxrtos_process_control_block_t * next_pcb;
-
-            next_pcb = maxrtos_process_get( next_id );
-
-            if( next_pcb != NULL )
-            {
-                maxrtos_arch_set_next_pcb( next_pcb );
-                maxrtos_arch_request_context_switch();
-            }
+            maxrtos_arch_set_next_pcb( next_pcb );
+            maxrtos_arch_request_context_switch();
         }
     }
 }
@@ -336,7 +329,8 @@ static void maxrtos_arch_svc_finish_wait(
     }
 }
 
-static void maxrtos_arch_svc_queue_send( uint32_t * stacked_args )
+MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_queue_send(
+    uint32_t * stacked_args )
 {
     maxrtos_queue_port_id_t port_id;
     uint32_t message_address;
@@ -503,7 +497,7 @@ static void maxrtos_arch_svc_timed_wait( uint32_t * stacked_args )
     }
 }
 
-static void maxrtos_arch_svc_preempt_check( void )
+MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_preempt_check( void )
 {
     maxrtos_process_control_block_t const * caller;
     maxrtos_partition_table_t * table;
@@ -641,7 +635,8 @@ static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
-static void maxrtos_arch_svc_mutex_unlock( uint32_t * stacked_args )
+MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_mutex_unlock(
+    uint32_t * stacked_args )
 {
     maxrtos_process_control_block_t const * current_pcb;
     maxrtos_partition_table_t * partition_table;

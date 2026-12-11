@@ -19,7 +19,7 @@
  *   1  just above its stack top: the exception frame would end past the top
  *   2  an address nowhere near any stack
  *   3  the very top of the address space
- *   4  eight bytes short of where the context fits at the bottom of the stack
+ *   4  just short of where the context fits at the bottom of the stack
  *   5  eight bytes past where the exception frame fits at the top
  *   6  where the context just fits at the bottom of the stack (it must be left
  *      alone)
@@ -163,7 +163,7 @@ static void application_main( void * arg )
         {
             case 0U:
                 /* The extended frame starts at the base, so the context
-                 * would be written 96 bytes below it. */
+                 * would be written 100 bytes below it. */
                 spin_at( base + 104U, 0U, R_SPIN );
                 break;
             case 1U:
@@ -177,18 +177,18 @@ static void application_main( void * arg )
                 spin_at( 0xFFFFFFF0UL, 0U, R_SPIN );
                 break;
             case 4U:
-                /* The extended frame at base + 88: its context is eight bytes
+                /* The extended frame at base + 96: its context is four bytes
                  * below the stack. */
-                spin_at( base + 192U, 0U, R_SPIN );
+                spin_at( base + 200U, 0U, R_SPIN );
                 break;
             case 5U:
                 /* The frame would end eight bytes past the top. */
                 spin_at( top + 8U, 0U, R_SPIN );
                 break;
             case 6U:
-                /* The frame at the base and the context 96 bytes above it:
-                 * exactly what fits. Must run, undisturbed. */
-                spin_at( base + 200U, OBSERVE_TICKS, R_BOUNDARY_LOW_OK );
+                /* The frame at base + 104: room for the 100-byte context.
+                 * Must run, undisturbed. */
+                spin_at( base + 208U, OBSERVE_TICKS, R_BOUNDARY_LOW_OK );
                 break;
             default:
                 /* A stack pointer at the very top: the frame ends at the top.

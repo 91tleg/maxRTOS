@@ -13,8 +13,7 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 
-/* Room for the context the idle loop is saved with (50 words, 200 bytes) and
- * the exception frame (104 bytes) taken when SysTick or SVC interrupts it. */
+/* The idle loop's saved context is 68 bytes: it never uses the FPU. */
 #define MAXRTOS_IDLE_STACK_SIZE ( 512U )
 
 static maxrtos_process_control_block_t s_idle_pcb;
