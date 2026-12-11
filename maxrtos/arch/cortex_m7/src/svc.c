@@ -488,13 +488,6 @@ static void maxrtos_arch_svc_timed_wait( uint32_t * stacked_args )
     }
 
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
-
-    if( ( status == MAXRTOS_OK ) && ( delay == 0 ) )
-    {
-        /* A zero delay lets processes of the same priority take turns. The
-         * caller's result (OK) is already in its frame. */
-        maxrtos_arch_svc_yield( stacked_args );
-    }
 }
 
 MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_preempt_check( void )
