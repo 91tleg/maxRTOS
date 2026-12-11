@@ -1,11 +1,7 @@
 /**
  * @file test_simulator_selfcheck.c
- * @brief Qualifies the virtual target before anything is judged on it.
- *
- * A simulator test result is only as trustworthy as the simulator under it, so
- * the simulator's own behaviour is verified against the architecture rules it
- * claims to model: PMSAv7 MPU access decisions, virtual memory mapping,
- * determinism of the virtual clock, and hand-over between contexts.
+ * @brief Checks the simulator itself: MPU model, memory, clock and
+ *        context hand-over.
  */
 
 #include <string.h>
@@ -15,9 +11,7 @@
 
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/scheduler.h"
-#include "maxrtos/yield.h"
-
-/* ---- MPU model (programmed through the production driver) -------------- */
+#include "maxrtos/timing.h"
 
 static void program(
     uint32_t region,
@@ -97,8 +91,7 @@ static void test_mpu_default_map_and_privdefena( void )
 
     SIM_EXPECT( sim_mpu_enabled() );
 
-    /* Nothing mapped: privileged code falls back to the default map, user
-     * code is denied. */
+    /* Unmapped: only privileged code gets in, through the default map. */
     SIM_EXPECT( sim_mpu_access_ok( 0x40000000UL, 4U, true, true ) );
     SIM_EXPECT( !sim_mpu_access_ok( 0x40000000UL, 4U, false, false ) );
 }
@@ -113,7 +106,6 @@ static void test_mpu_privdefena_clear_denies_unmapped_access_to_everyone( void )
         0x40000000UL, 4U, false, true ) ); /* privileged too */
     SIM_EXPECT( !sim_mpu_access_ok( 0x40000000UL, 4U, false, false ) );
 
-    /* An explicit privileged region is honoured. */
     program( 2U, 0x20000000UL, 0x1000UL, MAXRTOS_MPU_ACCESS_PRIV_READ_WRITE );
     SIM_EXPECT( sim_mpu_access_ok( 0x20000000UL, 4U, true, true ) );
     SIM_EXPECT( !sim_mpu_access_ok( 0x20000000UL, 4U, true, false ) );
@@ -123,9 +115,7 @@ static void test_mpu_highest_numbered_region_wins( void )
 {
     mpu_fresh();
 
-    /* A large read-only window with a small read-write hole punched in it by
-     * a higher-numbered region, as the partition slot is over the background.
-     */
+    /* A read-write region inside a larger read-only one. */
     program( 0U, 0x20000000UL, 0x10000UL, MAXRTOS_MPU_ACCESS_READ_ONLY );
     program( 5U, 0x20004000UL, 0x1000UL, MAXRTOS_MPU_ACCESS_READ_WRITE );
 
@@ -133,12 +123,11 @@ static void test_mpu_highest_numbered_region_wins( void )
     SIM_EXPECT( sim_mpu_access_ok( 0x20004000UL, 4U, true, false ) );
     SIM_EXPECT( !sim_mpu_access_ok( 0x20005000UL, 4U, true, false ) );
 
-    /* A range crossing from the read-only area into the hole is judged per
-     * byte: the write is denied where the read-only region applies. */
+    /* Judged per byte. */
     SIM_EXPECT( !sim_mpu_access_ok( 0x20003FFCUL, 8U, true, false ) );
     SIM_EXPECT( sim_mpu_access_ok( 0x20003FFCUL, 8U, false, false ) );
 
-    /* A lower-numbered region cannot override a higher one. */
+    /* A lower number cannot override a higher one. */
     program( 1U, 0x20004000UL, 0x1000UL, MAXRTOS_MPU_ACCESS_NONE );
     SIM_EXPECT( sim_mpu_access_ok( 0x20004000UL, 4U, true, false ) );
 }
@@ -149,7 +138,7 @@ static void test_mpu_disabled_region_is_ignored( void )
     program( 0U, 0x20000000UL, 0x1000UL, MAXRTOS_MPU_ACCESS_READ_WRITE );
     SIM_EXPECT( sim_mpu_access_ok( 0x20000000UL, 4U, true, false ) );
 
-    /* The driver's own disable path writes RASR = 0 for the selected region. */
+    /* The driver disables a region with RASR = 0. */
     maxrtos_arch_mpu_init( true );
     sim_mpu_write( 1U, 0U );
     sim_mpu_write( 3U, 0U );
@@ -160,8 +149,7 @@ static void test_mpu_misaligned_region_is_a_model_violation( void )
 {
     mpu_fresh();
 
-    /* Base 0x20000400 is not aligned to a 4 KiB size: UNPREDICTABLE on
-     * silicon, so the model reports it and does not enable the region. */
+    /* Base not aligned to the size, so the model rejects it. */
     sim_mpu_write( 1U, 3U );
     sim_mpu_write( 2U, 0x20000400UL );
     sim_mpu_write( 3U, ( 11U << 1U ) | 1U ); /* SIZE = 11 -> 4 KiB, enabled */
@@ -169,8 +157,6 @@ static void test_mpu_misaligned_region_is_a_model_violation( void )
     SIM_EXPECT_EQ( sim_model_violations(), 1U );
     SIM_EXPECT( !sim_mpu_access_ok( 0x20000400UL, 4U, false, false ) );
 }
-
-/* ---- Virtual memory ---------------------------------------------------- */
 
 static void test_memory_map_translation( void )
 {
@@ -191,8 +177,6 @@ static void test_memory_map_translation( void )
     SIM_EXPECT_EQ( sim_ptr_to_uaddr( b + 0x1FFF ), 0x24001FFFUL );
     SIM_EXPECT_EQ( sim_ptr_to_uaddr( &a ), 0U ); /* host stack: unmapped */
 }
-
-/* ---- Virtual time and context hand-over -------------------------------- */
 
 static volatile uint32_t s_entry_count[ 2 ];
 
@@ -235,9 +219,7 @@ static void test_virtual_clock_is_exact_and_deterministic( void )
 
         SIM_EXPECT_EQ( sim_tick(), 80U );
 
-        /* Each tick is SIM_CYCLES_PER_TICK cycles and each loop iteration
-         * costs 100, so a partition running for T ticks executed T * 10
-         * iterations (give or take the iteration in flight at the ends). */
+        /* 10 iterations per tick, give or take one. */
         if( run == 0U )
         {
             first_run[ 0 ] = s_entry_count[ 0 ];
@@ -247,7 +229,7 @@ static void test_virtual_clock_is_exact_and_deterministic( void )
         }
         else
         {
-            /* Same inputs, same virtual time, bit-identical outcome. */
+            /* Deterministic. */
             SIM_EXPECT_EQ( s_entry_count[ 0 ], first_run[ 0 ] );
             SIM_EXPECT_EQ( s_entry_count[ 1 ], first_run[ 1 ] );
         }
@@ -278,7 +260,7 @@ static void test_run_can_be_resumed_in_slices( void )
     SIM_REQUIRE( sim_run( 40U ) );
     SIM_EXPECT_EQ( sim_tick(), 64U );
 
-    /* Slicing a run must not change what happens in it. */
+    /* Splitting a run changes nothing. */
     SIM_EXPECT_EQ( s_entry_count[ 0 ] + s_entry_count[ 1 ], whole );
     sim_shutdown();
 }

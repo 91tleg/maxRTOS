@@ -1,21 +1,10 @@
 /**
  * @file test_stack_slot.c
- * @brief A process whose context is refused at a slot boundary does not take
- *        the next partition's time.
+ * @brief A process refused at the end of its slot does not take the next
+ *        partition's time.
  *
- * The PendSV that ends a slot was requested to start the next partition. When
- * it finds the outgoing process's stack pointer outside its stack, the fault
- * recovery names a process of the faulting partition to run; that must not
- * replace the switch to the next partition, or the faulting partition runs in
- * the first tick of someone else's slot, and, by faulting again in it, in all
- * of it.
- *
- * application_main moves its stack pointer out of its stack in each of its
- * first ATTACKS lives, each in a slot of its own (application_aux yields to
- * it). control_main runs every tick and marks the tick it ran in. The
- * schedule is CONTROL_SLOT ticks of the control partition, then APP_SLOT of
- * the application's (module_fpu.json): the control process must mark every
- * tick of its slot, from the first, and the application's none of them.
+ * control_main must run in every tick of its slot while application_main
+ * attacks.
  */
 
 #include "fpu_test.h"
@@ -61,7 +50,7 @@ static void control_aux( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -77,9 +66,7 @@ static void application_main( void * arg )
         EMU_RES[ R_LIFE ] = life + 1U;
         mark( MARK_APP );
 
-        /* The extended frame would start at the base of the stack, and the
-         * context be written below it. Never returns; the slot end preempts
-         * it. */
+        /* The context would be written below the stack. Never returns. */
         __asm volatile( "vmov s0, %[sp]\n\t"
                         "mov sp, %[sp]\n\t"
                         "1: b 1b"
@@ -91,7 +78,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         mark( MARK_APP );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -102,7 +89,7 @@ static void application_aux( void * arg )
     {
         mark( MARK_APP );
         EMU_RES[ R_APP_RUNS ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

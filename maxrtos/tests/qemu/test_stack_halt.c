@@ -1,17 +1,8 @@
 /**
  * @file test_stack_halt.c
- * @brief A process whose stack pointer leaves its stack is handled with the
- *        partition's memory access fault policy.
+ * @brief A bad stack pointer gets the partition's memory fault policy.
  *
- * control_aux, with the FPU in use, points its stack pointer so that the
- * context switch would have to write its saved context below its stack, and
- * spins until the end of the slot preempts it. The context switch refuses,
- * and handles the process as having faulted: here the control partition is
- * configured to halt on a memory fault (module_halt.json), so no process of
- * that partition may run again, not even its healthy peer, while the other
- * partition keeps running. That the policy is applied, and not just the
- * context dropped, is what this checks: a process whose context was
- * discarded without it would go on from an old one.
+ * Here that is halt: discarding the context alone is not enough.
  */
 
 #include "harness.h"
@@ -24,8 +15,7 @@ enum
     C_APPLICATION_AUX
 };
 
-/* Ticks after the fault before the halted partition is sampled, so that
- * anything still in flight has settled. */
+/* Let anything in flight settle. */
 #define SETTLE_TICKS  ( 20U )
 #define OBSERVE_TICKS ( 60U )
 #define MIN_PROGRESS  ( 20U )
@@ -36,7 +26,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -45,7 +35,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -54,7 +44,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -66,8 +56,7 @@ static void control_aux( void * arg )
 
     EMU_RES[ C_AUX_ENTRIES ]++;
 
-    /* Use the FPU, so the exception frame is the extended one, and put the
-     * stack pointer where the frame starts at the base of the stack. */
+    /* Use the FPU for the larger frame, and start it at the stack base. */
     __asm volatile( "vmov s0, %0\n\t"
                     "mov sp, %0\n\t"
                     "1: b 1b"

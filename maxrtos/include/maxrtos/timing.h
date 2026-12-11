@@ -1,12 +1,10 @@
 /**
  * @file timing.h
- * @brief Public application-facing periodic process interface.
+ * @brief Periodic and timed waits. Times are in nanoseconds.
  *
- * Configure a process's period and time capacity with
- * maxrtos_process_set_timing() (maxrtos/kernel/timing.h) after creating it;
- * the generated header supplies PROCESS_PERIOD_NS_<name> and
- * PROCESS_TIME_CAPACITY_NS_<name>. Then call maxrtos_periodic_wait() at the
- * end of every release. Times are in nanoseconds.
+ * Set a periodic process's period and time capacity with
+ * maxrtos_process_set_timing(), then call maxrtos_periodic_wait() at the end
+ * of every release.
  */
 
 #ifndef MAXRTOS_TIMING_H
@@ -16,12 +14,9 @@
 #include "maxrtos/types.h"
 
 /**
- * @brief Complete the current release and wait for the next.
+ * @brief Finish this release and wait for the next.
  *
- * Meets the current release's deadline and blocks the calling process until
- * its next release. If that release is already due (an overrun) the call
- * returns at once. While the process waits, the CPU runs the partition's other
- * processes, or idles.
+ * Returns at once if the next release is already due.
  *
  * @return
  *     MAXRTOS_OK once the next release has begun.
@@ -30,33 +25,27 @@
 maxrtos_status_t maxrtos_periodic_wait( void );
 
 /**
- * @brief Wait for a duration.
+ * @brief Wait at least delay, counted from the next tick.
  *
- * Blocks the calling process for at least delay, counted from the next tick
- * and rounded up to whole ticks, as IPC timeouts are. A tick that is due but
- * not yet handled at the call counts, so the wait can be that much shorter.
+ * A tick that is due but not yet handled counts, so the wait can be that much
+ * shorter.
  *
- * A delay of 0 does not wait. It is a rescheduling point: READY processes of
- * the same priority run first, and the caller goes behind them, exactly as
- * for maxrtos_yield().
+ * A delay of 0 yields to a READY process of equal or higher priority in the
+ * partition. Equal priorities are not time sliced, so this is how they take
+ * turns.
  *
  * @param[in] delay
- *     Nanoseconds to wait. Negative values, including
- *     MAXRTOS_TIMEOUT_INFINITE, are rejected.
+ *     Nanoseconds. Negative values, including MAXRTOS_TIMEOUT_INFINITE, are
+ *     rejected.
  *
  * @return
- *     MAXRTOS_OK once the delay has passed (or at once for a delay of 0).
+ *     MAXRTOS_OK once the delay has passed.
  *     MAXRTOS_ERR_INVALID_ARG if delay is negative.
  *     MAXRTOS_ERR_OVERFLOW if the wake-up time does not fit the clock.
  */
 maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay );
 
-/**
- * @brief Read the system time.
- *
- * @return Nanoseconds since the scheduler started. It advances by the tick
- *     period on every tick.
- */
+/** @brief Nanoseconds since the scheduler started, in whole ticks. */
 maxrtos_time_t maxrtos_get_time( void );
 
 #endif /* MAXRTOS_TIMING_H */

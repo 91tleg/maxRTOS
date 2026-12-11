@@ -22,8 +22,7 @@ _Static_assert(
 /* Kernel memory. */
 static volatile uint32_t s_victim[ 128 ] __attribute__( ( aligned( 8 ) ) );
 
-/* The kernel reads the call number from the saved PC, so PC_SLOT is made to
- * point just past this "get time" call. */
+/* The kernel reads the call number at the saved PC: point it past this. */
 __attribute__( (
     naked,
     used ) ) static void
@@ -53,7 +52,7 @@ static void idle_peer( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -64,7 +63,7 @@ static void other_partition( void * arg )
     for( ;; )
     {
         EMU_RES[ C_OTHER ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

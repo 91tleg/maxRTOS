@@ -1,28 +1,10 @@
 /**
  * @file bench_context_switch.c
- * @brief Context-switch latency benchmark for the NUCLEO-H753ZI.
+ * @brief Context switch latency on the NUCLEO-H753ZI.
  *
- * Timestamps come from the Cortex-M7 DWT cycle counter, so results are
- * exact core cycles. All partitions are "system" partitions (privileged)
- * because unprivileged code cannot read the DWT.
- *
- * Four latencies are measured, each as min / mean / max over many samples:
- *
- *   YIELD          maxrtos_yield() in one process -> first instruction of
- *                  its partition peer (SVC + kernel + PendSV + restore).
- *   TICK_SWITCH    SysTick entry -> first instruction of the first process
- *                  of a DIFFERENT partition (adds the MPU domain switch).
- *   QUEUE_HANDOFF  "t0; send; yield" -> the woken receiver returns from
- *                  receive. Includes the send and the yield.
- *   MUTEX_HANDOFF  "t0; unlock; yield" -> the woken waiter returns from
- *                  lock. Includes the unlock and the yield.
- *
- * Samples that span a tick are discarded (except the tick latencies). The
- * timestamp is taken in software, so SysTick exception entry (about 12
- * cycles) is not included in the TICK_* figures, and each figure contains
- * one CYCCNT read (see `overhead`).
- *
- * Results are left in g_bench (all 32-bit words) for run_bench.py.
+ * README.md says what each figure covers. Partitions are privileged because
+ * only privileged code can read the cycle counter. Results are left in g_bench
+ * for run_bench.py.
  */
 
 #include <stdint.h>
@@ -32,7 +14,7 @@
 #include "maxrtos/mutex.h"
 #include "maxrtos/queue_port.h"
 #include "maxrtos/scheduler.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/arch/cortex_m7/systick.h"
@@ -54,16 +36,12 @@
 #define SCB_ICIALLU REG32( 0xE000EF50UL )
 #define SCB_DCISW   REG32( 0xE000EF60UL )
 
-/* Core cycles per tick: the sampling rate. Each tick is lengthened by a
- * pseudo-random 0 to TICK_JITTER_MASK cycles. The processes loop with a fixed
- * period, so with a fixed tick period the ticks would always land on the same
- * few phases of the loop and the TICK_* means would depend on the loop length
- * rather than on the kernel. */
+/* Tick length is jittered, so ticks do not always land on the same point of
+ * the process loops. */
 #define TICK_CYCLES      ( 100000UL )
 #define TICK_JITTER_MASK ( 0x1FFUL )
 
-#define BENCH_MAGIC ( 0xB3AC0001UL )
-/* Latencies above this are counted separately as outliers. */
+#define BENCH_MAGIC    ( 0xB3AC0001UL )
 #define OUTLIER_CYCLES ( 30000UL )
 
 #define NOT_SEEN ( 0xFFFFFFFFUL )
@@ -77,7 +55,6 @@ enum
     STAT_COUNT
 };
 
-/* Samples wanted per statistic before the run is finished. */
 static const uint32_t s_target[ STAT_COUNT ] = { 20000U, 1000U, 2000U, 2000U };
 
 typedef struct
@@ -102,16 +79,14 @@ typedef struct
 
 volatile bench_results_t g_bench;
 
-/* Tick bookkeeping, written only by SysTick_Handler and read with
- * interrupts masked. */
+/* Written by SysTick_Handler; read with interrupts masked. */
 static volatile uint32_t s_tick;
 static volatile uint32_t s_tick_entry;
 
-/* Last tick each partition observed, to tell a partition switch from a
- * rotation inside the running partition. */
+/* Tells a partition switch from a rotation inside a partition. */
 static volatile uint32_t s_last_seen[ 3 ] = { NOT_SEEN, NOT_SEEN, NOT_SEEN };
 
-/* xorshift32; the seed is fixed, so runs repeat. */
+/* Fixed seed, so runs repeat. */
 static uint32_t next_jitter( void )
 {
     static uint32_t state = 0x2545F491UL;
@@ -138,8 +113,7 @@ static inline void irq_on( void )
     __asm volatile( "cpsie i" ::: "memory" );
 }
 
-/* Caller has interrupts masked: several processes update the same
- * statistic. */
+/* Call with interrupts masked. */
 static void record_locked(
     uint32_t which,
     uint32_t value,
@@ -195,9 +169,8 @@ static uint32_t enough( uint32_t which )
     return g_bench.stat[ which ].count >= s_target[ which ];
 }
 
-/* A sample is trusted only if the end timestamp is not before the start
- * one. It can be if a tick preempted the reader between reading the clock
- * and the peer's stored start time, and another process re-armed it. */
+/* The end can be before the start if a tick preempted the reader and another
+ * process restarted the sample. */
 static uint32_t plausible(
     uint32_t now,
     uint32_t t0 )
@@ -220,14 +193,8 @@ static void check_done( void )
     g_bench.done = 1U;
 }
 
-/* Called by processes of partition `part` at the top of their loops. The
- * first call after a new tick measures SysTick entry -> here.
- *
- * Runs with interrupts masked. The tick number, its entry time, the clock
- * read and the partition's last-seen tick must all belong to one tick. If a
- * tick could land between reading them, the peer process would observe the
- * next tick meanwhile, and this call would then record a stale sample
- * (a full tick long) and move s_last_seen backwards. */
+/* The first call after a tick measures SysTick entry to here. Interrupts are
+ * masked so that everything read belongs to the same tick. */
 static void observe_tick( uint32_t part )
 {
     uint32_t tick;
@@ -244,15 +211,10 @@ static void observe_tick( uint32_t part )
 
     if( tick != seen )
     {
-        /* The mutex group (partition 2) is not sampled: its timed window
-         * (stamp, unlock, yield) cannot hold an observation, so a tick that
-         * preempts it is followed by kernel calls before the next one. */
+        /* The mutex group's timed window leaves no room to observe a tick. */
         if( ( seen != NOT_SEEN ) && ( part != 2U ) )
         {
-            /* A partition that saw the previous tick too was already
-             * running: nothing switched, and a process noticing a tick is
-             * not a latency (processes are not time sliced). A
-             * partition that missed ticks has just been switched in. */
+            /* Only a partition that missed ticks was just switched in. */
             if( ( seen + 1U ) != tick )
             {
                 record_locked(
@@ -264,8 +226,7 @@ static void observe_tick( uint32_t part )
 
         s_last_seen[ part ] = tick;
 
-        /* Set the length of the next tick. This runs after the sample above
-         * is taken, so it does not add to the latency measured. */
+        /* After the sample, so it adds no latency. */
         SYSTICK_LOAD = ( TICK_CYCLES - 1U ) + next_jitter();
     }
 
@@ -283,8 +244,6 @@ void SysTick_Handler( void )
 
     maxrtos_arch_systick();
 }
-
-/* ---- YIELD: two processes ping-pong on maxrtos_yield() ---------------- */
 
 static volatile uint32_t s_y_t0;
 static volatile uint32_t s_y_tick;
@@ -310,14 +269,14 @@ static void yield_loop( uint32_t me )
         observe_tick( 0U );
         check_done();
 
-        /* A process the tick preempted resumes here or just before; observe
-         * the tick before the call below, so the sample does not include it. */
+        /* Observe a tick before the timed call, to keep it out of the sample.
+         */
         observe_tick( 0U );
 
         s_y_tick = s_tick;
         s_y_owner = me;
         s_y_t0 = cycles();
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -331,8 +290,6 @@ static void yield_b( void * arg )
     ( void ) arg;
     yield_loop( 1U );
 }
-
-/* ---- QUEUE_HANDOFF: send, yield, receiver resumes --------------------- */
 
 static volatile uint32_t s_q_t0;
 static volatile uint32_t s_q_tick;
@@ -360,7 +317,7 @@ static void queue_tx( void * arg )
             PORT_ID_bench_q, &message, sizeof( message ), 0U );
         message++;
 
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -400,8 +357,6 @@ static void queue_rx( void * arg )
     }
 }
 
-/* ---- MUTEX_HANDOFF: unlock, yield, waiter resumes owning the lock ----- */
-
 #define BENCH_MUTEX ( 0U )
 
 static volatile uint32_t s_m_t0;
@@ -417,9 +372,9 @@ static void mutex_a( void * arg )
         observe_tick( 2U );
         ( void ) maxrtos_mutex_lock( BENCH_MUTEX, MAXRTOS_TIMEOUT_INFINITE );
 
-        /* Let b run: it blocks on the lock and hands the CPU back. */
+        /* Let b run and block on the lock. */
         observe_tick( 2U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
 
         observe_tick( 2U );
 
@@ -431,7 +386,7 @@ static void mutex_a( void * arg )
         }
 
         ( void ) maxrtos_mutex_unlock( BENCH_MUTEX );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -464,14 +419,13 @@ static void mutex_b( void * arg )
         }
 
         observe_tick( 2U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
 #ifdef BENCH_480MHZ
-/* STM32H753 at 480 MHz: LDO supply, VOS0, HSE bypass (ST-LINK MCO, 8 MHz),
- * PLL1 = 8 / 4 * 480 / 2, AHB and APB /2 as the 240 MHz limit requires,
- * flash at 4 wait states. Every wait is bounded; a timeout halts on bkpt. */
+/* 480 MHz from the ST-LINK's 8 MHz clock: LDO, VOS0, PLL1, buses at half
+ * speed, 4 flash wait states. */
 #define PWR_CR3       REG32( 0x5802480CUL )
 #define PWR_D3CR      REG32( 0x58024818UL )
 #define RCC_CR        REG32( 0x58024400UL )
@@ -540,8 +494,6 @@ static void clock_480mhz( void )
     wait_for( &RCC_CFGR, 7UL << 3U, 3UL << 3U );
 }
 #endif
-
-/* ---- setup ------------------------------------------------------------ */
 
 static void enable_cycle_counter( void )
 {

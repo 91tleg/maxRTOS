@@ -1,15 +1,9 @@
 /**
  * @file test_sampling_port.c
- * @brief Sampling ports through the real SVC path.
+ * @brief Sampling ports: readers get the latest message whole, and bad
+ *        calls are rejected.
  *
- * Covers: a read before the first write; a write in one partition seen by a
- * reader in another, whole and latest; a read that leaves the message; a
- * write that replaces it; and refusal of hostile pointers (kernel memory as
- * message or buffer), of IDs that name no port, and of partitions and
- * directions the port does not allow.
- *
- * SA: control writes, application reads (8 bytes). SB: application writes,
- * control reads (4 bytes).
+ * SA: control writes, application reads (8 bytes). SB: the reverse (4 bytes).
  */
 
 #include "harness.h"
@@ -60,7 +54,6 @@ static void control_main( void * arg )
         ( uint32_t ) maxrtos_sampling_port_read( SB, &word, sizeof( word ) );
     EMU_RES[ R_EMPTY_UNTOUCHED ] = ( word == 0xFFFFFFFFU ) ? 1U : 0U;
 
-    /* Two writes; the second replaces the first. */
     m.value = 0x1111U;
     m.complement = ~m.value;
     EMU_RES[ R_WRITE_1 ] =
@@ -68,7 +61,7 @@ static void control_main( void * arg )
 
     while( EMU_RES[ R_READ_1_AGAIN ] == 0U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     m.value = 0x2222U;
@@ -76,7 +69,6 @@ static void control_main( void * arg )
     EMU_RES[ R_WRITE_2 ] =
         ( uint32_t ) maxrtos_sampling_port_write( SA, &m, sizeof( m ) );
 
-    /* Hostile calls. */
     EMU_RES[ R_BAD_MESSAGE ] = ( uint32_t ) maxrtos_sampling_port_write(
         SA, ( void const * ) EMU_KERNEL_ADDRESS, sizeof( m ) );
     EMU_RES[ R_BAD_BUFFER ] = ( uint32_t ) maxrtos_sampling_port_read(
@@ -94,10 +86,9 @@ static void control_main( void * arg )
     EMU_RES[ R_WRONG_SIZE ] =
         ( uint32_t ) maxrtos_sampling_port_write( SA, &m, sizeof( m ) - 1U );
 
-    /* Wait for the application's SB write, then read it. */
     while( EMU_RES[ R_APP_WRITE_SB ] == 0xFFFFFFFFU )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     word = 0U;
@@ -107,7 +98,7 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -119,13 +110,13 @@ static void application_main( void * arg )
 
     ( void ) arg;
 
-    /* Wait for the first write, read it twice (a read leaves it). */
+    /* Twice: a read does not consume. */
     do
     {
         m.value = 0U;
         EMU_RES[ R_READ_1_STATUS ] =
             ( uint32_t ) maxrtos_sampling_port_read( SA, &m, sizeof( m ) );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     } while( EMU_RES[ R_READ_1_STATUS ] != ( uint32_t ) MAXRTOS_OK );
 
     EMU_RES[ R_READ_1_VALUE ] = m.value;
@@ -133,16 +124,14 @@ static void application_main( void * arg )
     ( void ) maxrtos_sampling_port_read( SA, &again, sizeof( again ) );
     EMU_RES[ R_READ_1_AGAIN ] = again.value;
 
-    /* Wait for the second write: the reader then sees only that one. */
     do
     {
         ( void ) maxrtos_sampling_port_read( SA, &m, sizeof( m ) );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     } while( m.value != 0x2222U );
 
     EMU_RES[ R_READ_2_VALUE ] = ( m.complement == ~m.value ) ? m.value : 0U;
 
-    /* The application may not write SA, and writes SB. */
     EMU_RES[ R_APP_WRITE_ON_READ_ONLY ] =
         ( uint32_t ) maxrtos_sampling_port_write( SA, &m, sizeof( m ) );
 
@@ -153,19 +142,18 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* A peer in each partition so a yield in the others is never the only
- * runnable process. */
+/* So a yield always has a peer. */
 static void idle_process( void * arg )
 {
     ( void ) arg;
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

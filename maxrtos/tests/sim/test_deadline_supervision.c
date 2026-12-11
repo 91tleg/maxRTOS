@@ -1,34 +1,8 @@
 /**
  * @file test_deadline_supervision.c
- * @brief Periodic release and deadline supervision (ARINC 653 PERIOD and
- *   TIME_CAPACITY), from the tick through the health monitor to the
- *   recovery the architecture layer enacts.
+ * @brief Periodic release and deadline supervision.
  *
- * The schedule is the usual 8-tick major frame: partition 0 owns ticks 0..4,
- * partition 1 owns ticks 5..7.
- *
- * Verifies
- * - A periodic process is released exactly every period, with no
- *   jitter or drift.
- * - A process that completes each release within its time capacity
- *   is never reported as missing.
- * - A process that overruns its time capacity is detected at its
- *   deadline and handled by its partition's policy: restarted and
- *   re-released, without disturbing anything else.
- * - The deadline is wall-clock time, not a CPU budget: a process
- *   whose partition is not scheduled before its deadline misses it
- *   having used no CPU.
- * - A miss under halt_partition stops that partition and only that
- *   partition.
- * - A restarted periodic process starts at its next release, so one
- *   late release causes one miss.
- * - A process blocked on IPC when its deadline expires is restarted
- *   and leaves the wait list.
- * - While a process waits for its next release and nothing else is
- *   ready, the CPU idles instead of running another partition's
- *   code in its slot.
- * - Each fault class keeps its own policy: a deadline miss can be
- *   configured independently of memory faults.
+ * Partition 0 has ticks 0-4 of each frame, partition 1 ticks 5-7.
  */
 
 #include "sim_system.h"
@@ -38,7 +12,6 @@
 #include "maxrtos/kernel/queue_port.h"
 #include "maxrtos/queue_port.h"
 #include "maxrtos/timing.h"
-#include "maxrtos/yield.h"
 
 #define FRAME ( 8U )
 
@@ -92,8 +65,6 @@ static maxrtos_process_control_block_t * process(
         sim_system()->process_id[ partition ][ index ] );
 }
 
-/* A well-behaved periodic process: a little work, then wait for the next
- * release. */
 static void punctual( void * arg )
 {
     ( void ) arg;
@@ -111,7 +82,7 @@ static void punctual( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -154,8 +125,7 @@ static void test_periodic_release_is_exact( void )
 
     for( i = 0U; i < frames - 1U; i++ )
     {
-        /* Released at every multiple of the period (and the partition runs at
-         * the start of each frame), so the process wakes at that very tick. */
+        /* Woken on the release tick exactly. */
         SIM_REQUIRE_EQ( s_release_tick[ i ], i * FRAME );
     }
 
@@ -186,7 +156,7 @@ static void test_an_overrun_is_detected_and_the_process_restarted( void )
 
     misses = process( 0U, 0U )->deadline_misses;
 
-    /* Missed once per release, and restarted at its entry for the next. */
+    /* One miss and restart per release. */
     SIM_EXPECT( misses >= 19U );
     SIM_EXPECT( misses <= 20U );
     SIM_EXPECT( s_attempts >= misses );
@@ -194,7 +164,6 @@ static void test_an_overrun_is_detected_and_the_process_restarted( void )
     SIM_EXPECT_EQ( s_release_tick[ 1 ], FRAME );
     SIM_EXPECT_EQ( s_release_tick[ 2 ], 2U * FRAME );
 
-    /* The other partition and the schedule are unaffected. */
     SIM_EXPECT( s_other_progress > 100U );
     SIM_EXPECT( !sim_halted() );
     sim_shutdown();
@@ -214,8 +183,7 @@ static void late_once( void * arg )
     {
         s_late_once = 0U;
 
-        /* Spin until restarted. Small steps: the simulator charges a step
-         * in full even if the process is restarted partway through it. */
+        /* Small steps: the simulator finishes a step even across a restart. */
         for( ;; )
         {
             sim_cpu_work( 100U );
@@ -268,8 +236,7 @@ static void test_the_deadline_is_wall_clock_not_a_cpu_budget( void )
 
     reset();
 
-    /* The periodic process lives in partition 1, which is not scheduled until
-     * tick 5, yet its deadline is 3 ticks after each release at tick 0. */
+    /* Its partition is not scheduled before the 3-tick deadline. */
     sim_spec_two_partitions( &spec, bystander, punctual );
     spec.partition[ 1 ].process[ 0 ].period = FRAME;
     spec.partition[ 1 ].process[ 0 ].time_capacity = 3U;
@@ -277,7 +244,7 @@ static void test_the_deadline_is_wall_clock_not_a_cpu_budget( void )
 
     SIM_REQUIRE( sim_start( 30U * FRAME ) );
 
-    /* It was starved of CPU and never used its 3 ticks, and still missed. */
+    /* Missed without ever running for 3 ticks. */
     SIM_EXPECT( process( 1U, 0U )->deadline_misses >= 1U );
     SIM_EXPECT( s_other_progress > 100U );
     sim_shutdown();
@@ -342,7 +309,7 @@ static void blocked_receiver( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -353,7 +320,7 @@ static void peer( void * arg )
     for( ;; )
     {
         s_peer_progress++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -379,14 +346,12 @@ static void test_a_blocked_process_that_misses_is_restarted_off_the_wait_list(
 
     SIM_REQUIRE( sim_start( 10U * FRAME ) );
 
-    /* It blocked, missed its deadline while blocked, and was restarted at its
-     * entry (and blocked again, since the restart re-arms a 6-tick deadline).
-     */
+    /* Missed while blocked, restarted, and blocked again. */
     SIM_EXPECT( process( 0U, 0U )->deadline_misses >= 2U );
     SIM_EXPECT( s_attempts >= 2U );
     SIM_EXPECT_EQ( s_wait_returned, 0U );
 
-    /* Never on the wait list twice: at most the one current wait. */
+    /* Never on the wait list twice. */
     {
         maxrtos_queue_port_status_t port_status;
 
@@ -415,10 +380,7 @@ static void test_the_cpu_idles_while_a_lone_process_waits_for_its_release(
 
     for( frame = 1U; frame < 29U; frame++ )
     {
-        /* Partition 0's slot is ticks 0..4. The process runs a quarter tick
-         * at the start of the frame, then waits: nothing else is READY in
-         * its partition, so the rest of the slot is idle, not partition 1's
-         * (or anyone else's) code. */
+        /* While it waits, its slot idles. */
         for( t = 1U; t < 5U; t++ )
         {
             SIM_REQUIRE_EQ(
@@ -444,9 +406,7 @@ static void test_a_slot_with_nothing_ready_does_not_run_the_previous_partition(
 
     reset();
 
-    /* The lone periodic process is in partition 1 (slot: ticks 5..7) with a
-     * 16-tick period, so on alternate frames it is still waiting when its
-     * slot arrives, while partition 0's process is running at that moment. */
+    /* On alternate frames it is still waiting when its slot starts. */
     sim_spec_two_partitions( &spec, bystander, punctual );
     spec.partition[ 1 ].process[ 0 ].period = 2U * FRAME;
     spec.partition[ 1 ].process[ 0 ].time_capacity = 2U * FRAME;
@@ -454,9 +414,7 @@ static void test_a_slot_with_nothing_ready_does_not_run_the_previous_partition(
 
     SIM_REQUIRE( sim_start( 20U * FRAME ) );
 
-    /* Released at ticks 16, 32, ... in partition 0's slot, the process runs
-     * in the next slot of its partition and waits through the one after:
-     * ticks 13..15, 29..31, ... Nothing may run there but the idle context. */
+    /* Ticks 13-15, 29-31, ...: only idle may run. */
     for( t = 13U; ( t + 2U ) < sim_tick(); t += 2U * FRAME )
     {
         SIM_REQUIRE_EQ( sim_partition_at_tick( t ), SIM_IDLE );
@@ -478,7 +436,7 @@ static void memory_faulter( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -486,8 +444,7 @@ static void test_a_deadline_miss_has_its_own_policy( void )
 {
     sim_system_spec_t spec;
 
-    /* Deadline misses restart; memory faults halt. A process that overruns is
-     * restarted, not halted. */
+    /* Misses restart, memory faults halt. */
     reset();
     sim_spec_two_partitions( &spec, overrunner, bystander );
     spec.partition[ 0 ].process[ 0 ].period = FRAME;
@@ -502,8 +459,7 @@ static void test_a_deadline_miss_has_its_own_policy( void )
     SIM_EXPECT( s_attempts >= 8U ); /* restarted repeatedly, never halted */
     sim_shutdown();
 
-    /* And the converse: a memory fault halts even though deadline misses
-     * would restart. */
+    /* And a memory fault still halts. */
     reset();
     sim_spec_two_partitions( &spec, memory_faulter, bystander );
     spec.partition[ 0 ].process[ 0 ].period = FRAME;

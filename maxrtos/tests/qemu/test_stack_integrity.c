@@ -1,34 +1,20 @@
 /**
  * @file test_stack_integrity.c
- * @brief A process cannot make the context switch write outside its stack.
+ * @brief A process cannot make the context switch write outside its
+ *        stack.
  *
- * The PendSV handler saves a switched-out process's registers with privilege,
- * wherever its stack pointer says. A process that moved its stack pointer
- * could therefore make it overwrite another process's, or another partition's,
- * saved context, and with it the program counter it will resume at. The
- * handler checks the stack pointer against the stack the process was given
- * before it writes, and handles a process that failed the check as having
- * faulted.
+ * application_main moves its stack pointer in each life:
  *
- * application_main plays the attacker. Each life it points its stack pointer
- * somewhere else, with the FPU state live, and spins until the end of the slot
- * interrupts it:
+ *   0  just above the base, so the context would go below the stack
+ *   1  just above the top
+ *   2  nowhere near any stack
+ *   3  the top of the address space
+ *   4  slightly too low
+ *   5  slightly too high
+ *   6  the lowest that fits (must run)
+ *   7  the highest that fits (must run)
  *
- *   0  just above its stack base: the context would go below the stack, into
- *      the control partition's last stack
- *   1  just above its stack top: the exception frame would end past the top
- *   2  an address nowhere near any stack
- *   3  the very top of the address space
- *   4  just short of where the context fits at the bottom of the stack
- *   5  eight bytes past where the exception frame fits at the top
- *   6  where the context just fits at the bottom of the stack (it must be left
- *      alone)
- *   7  at the top of the stack, where the exception frame just fits (the same)
- *
- * control_main and control_aux are the victims: they hold FPU registers in
- * patterns of their own, wait, and check them. If the attack reached their
- * saved contexts they would find them changed or die. Neither may be
- * restarted, and attacks 0 to 5 must each end with the attacker restarted.
+ * The control processes check that their saved state survives.
  */
 
 #include "fpu_test.h"
@@ -57,9 +43,6 @@ enum
 
 #define ATTACKS ( 8U )
 
-/* ---- the victims ----------------------------------------------------------
- */
-
 static void victim(
     uint32_t who,
     uint32_t entries,
@@ -84,7 +67,7 @@ static void victim(
         }
         else
         {
-            maxrtos_yield();
+            ( void ) maxrtos_timed_wait( 0 );
         }
 
         fp_check_registers( R_FIRST_ERR_WHO, err, who, want, fpscr );
@@ -104,16 +87,9 @@ static void control_aux( void * arg )
     victim( 2U, R_B_ENTRIES, R_B_ITER, R_B_ERR );
 }
 
-/* ---- the attacker ----------------------------------------------------------
- */
-
-/* Use the FPU (so the exception frame is the extended one), set the stack
- * pointer to `sp`, and run until the poll function has seen `ticks` ticks pass
- * or, if `ticks` is zero, until something stops it. When the time is up, set
- * EMU_RES[ done ] and leave through a fault, which restarts the process for its
- * next life. It uses no stack and never returns: the exception frame at the
- * stack pointer it was given may lie over the frame of the function that
- * called it, which this must not return through. */
+/* Move the stack pointer to `sp` with the FPU in use and spin for `ticks`
+ * ticks (0: until stopped), then set EMU_RES[ done ] and fault. Uses no stack,
+ * since the new frame may overlap the caller's. */
 static void spin_at(
     uint32_t sp,
     uint32_t ticks,
@@ -162,8 +138,7 @@ static void application_main( void * arg )
         switch( life )
         {
             case 0U:
-                /* The extended frame starts at the base, so the context
-                 * would be written 100 bytes below it. */
+                /* The context would be written 100 bytes below the stack. */
                 spin_at( base + 104U, 0U, R_SPIN );
                 break;
             case 1U:
@@ -177,8 +152,7 @@ static void application_main( void * arg )
                 spin_at( 0xFFFFFFF0UL, 0U, R_SPIN );
                 break;
             case 4U:
-                /* The extended frame at base + 96: its context is four bytes
-                 * below the stack. */
+                /* The context would start 4 bytes below the stack. */
                 spin_at( base + 200U, 0U, R_SPIN );
                 break;
             case 5U:
@@ -186,13 +160,11 @@ static void application_main( void * arg )
                 spin_at( top + 8U, 0U, R_SPIN );
                 break;
             case 6U:
-                /* The frame at base + 104: room for the 100-byte context.
-                 * Must run, undisturbed. */
+                /* Just fits: must run. */
                 spin_at( base + 208U, OBSERVE_TICKS, R_BOUNDARY_LOW_OK );
                 break;
             default:
-                /* A stack pointer at the very top: the frame ends at the top.
-                 */
+                /* Just fits: must run. */
                 spin_at( top, OBSERVE_TICKS, R_BOUNDARY_HIGH_OK );
                 break;
         }
@@ -200,7 +172,7 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -210,7 +182,7 @@ static void application_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

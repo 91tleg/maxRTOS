@@ -1,21 +1,6 @@
 /**
  * @file test_ipc_sampling_port.c
- * @brief Sampling ports through the real SVC path, MPU and scheduler.
- *
- * Verifies
- * - A read before the first write returns MAXRTOS_ERR_QUEUE_EMPTY and
- *   copies nothing.
- * - A reader in another partition sees the latest message a writer wrote:
- *   never a torn one, never an older one than it saw before, and a read does
- *   not consume it.
- * - A write replaces the message; nothing queues behind it.
- * - The kernel never dereferences a pointer the caller could not access
- *   itself: kernel memory, another partition's memory and malformed ranges
- *   are rejected, and nothing is read, written or disturbed.
- * - A port is named by ID, never by address, and only by a partition the
- *   port lists as a writer (to write) or a reader (to read): an ID past the
- *   pool, an address, a non-member and the wrong direction are refused.
- * - A message whose size differs from the port's is rejected.
+ * @brief Sampling ports through the SVC path, MPU and scheduler.
  */
 
 #include "sim_system.h"
@@ -23,15 +8,14 @@
 
 #include "maxrtos/kernel/sampling_port.h"
 #include "maxrtos/sampling_port.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define SA ( sim_system()->sampling_id[ 0 ] ) /* 0 writes, 1 reads; 8 bytes */
 #define SB ( sim_system()->sampling_id[ 1 ] ) /* 1 writes, 0 reads; 4 bytes */
 
 #define CANARY ( 0xC0FFEE42UL )
 
-/* A message that shows a tear: the second word is the complement of the
- * first. */
+/* The second word is the complement of the first, to catch a torn read. */
 typedef struct
 {
     uint32_t value;
@@ -44,7 +28,7 @@ static void idle_yield( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -85,10 +69,6 @@ static size_t reads_of( maxrtos_sampling_port_id_t port )
     return status.has_message ? 1U : 0U;
 }
 
-/* ------------------------------------------------------------------------ */
-/* the latest message, across partitions */
-/* ------------------------------------------------------------------------ */
-
 #define WRITES ( 300U )
 
 static volatile uint32_t s_writes_done;
@@ -113,7 +93,7 @@ static void stream_writer( void * arg )
         m.complement = ~n;
         ( void ) maxrtos_sampling_port_write( SA, &m, sizeof( m ) );
         sim_cpu_work( 40U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     s_writes_done = 1U;
@@ -145,8 +125,7 @@ static void stream_reader( void * arg )
 
             s_last_seen = m.value;
 
-            /* A read leaves the message, so the next read sees it again
-             * unless the writer replaced it. */
+            /* A read does not consume. */
             if( ( maxrtos_sampling_port_read( SA, &again, sizeof( again ) ) ==
                   MAXRTOS_OK ) &&
                 ( again.value < m.value ) )
@@ -164,7 +143,7 @@ static void stream_reader( void * arg )
         }
 
         sim_cpu_work( 25U );
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -188,7 +167,6 @@ static void test_reader_sees_the_latest_message_across_partitions( void )
     SIM_EXPECT_EQ( s_went_back, 0U );
     SIM_EXPECT_EQ( s_reread_differs, 0U );
 
-    /* The last write is the one that stays. */
     SIM_EXPECT_EQ( s_final_value, WRITES );
     SIM_EXPECT_EQ( reads_of( SA ), 1U );
     SIM_EXPECT( !sim_halted() );
@@ -196,10 +174,6 @@ static void test_reader_sees_the_latest_message_across_partitions( void )
 
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* nothing written yet */
-/* ------------------------------------------------------------------------ */
 
 static volatile maxrtos_status_t s_empty_read;
 static volatile uint32_t s_empty_buffer;
@@ -232,7 +206,6 @@ static void test_read_before_the_first_write_is_empty( void )
 
     SIM_EXPECT_EQ( s_empty_read, MAXRTOS_ERR_QUEUE_EMPTY );
 
-    /* Nothing was copied out, and the port still says it is empty. */
     SIM_EXPECT_EQ( s_empty_buffer, 0xFFFFFFFFU );
     SIM_REQUIRE_EQ(
         maxrtos_kernel_sampling_port_get_status(
@@ -242,10 +215,6 @@ static void test_read_before_the_first_write_is_empty( void )
 
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* hostile calls */
-/* ------------------------------------------------------------------------ */
 
 enum
 {
@@ -298,8 +267,7 @@ static void hostile( void * arg )
     s_probe[ H_SIZE_ZERO ] = ( uint32_t ) sim_sampling_write_raw(
         SA, sim_ptr_to_uaddr( &good ), 0U );
 
-    /* An ID past the pool, the "no port" sentinel, and an address the caller
-     * could once have used as a port: none names a port. */
+    /* None of these is a port. */
     s_probe[ H_ID_OUT_OF_RANGE ] = ( uint32_t ) sim_sampling_write_raw(
         MAXRTOS_MAX_SAMPLING_PORTS, sim_ptr_to_uaddr( &good ), sizeof( good ) );
     s_probe[ H_ID_INVALID ] = ( uint32_t ) sim_sampling_write_raw(
@@ -311,7 +279,7 @@ static void hostile( void * arg )
         sim_ptr_to_uaddr( &good ),
         sizeof( good ) );
 
-    /* SA: partition 0 only writes. Reading it is refused. */
+    /* Partition 0 only writes SA. */
     s_probe[ H_READ_ON_WRITE_ONLY_PORT ] = ( uint32_t ) sim_sampling_read_raw(
         SA, sim_ptr_to_uaddr( &good ), sizeof( good ) );
 
@@ -322,7 +290,6 @@ static void hostile( void * arg )
         ( uint32_t ) maxrtos_sampling_port_write(
             SA, &good, sizeof( good ) + 1U );
 
-    /* Rejection is not blanket: a legitimate write still works. */
     s_probe[ H_LEGITIMATE_WRITE ] =
         ( uint32_t ) maxrtos_sampling_port_write( SA, &good, sizeof( good ) );
 
@@ -330,8 +297,7 @@ static void hostile( void * arg )
     idle_yield( NULL );
 }
 
-/* Partition 1: reads SA, writes SB; it may not write SA or read SB... except
- * that it is SB's writer, so only the wrong directions are probed. */
+/* Partition 1 reads SA and writes SB. */
 static void hostile_p1( void * arg )
 {
     message_t m = { 1U, ~1U };
@@ -361,7 +327,7 @@ static void test_kernel_rejects_hostile_calls( void )
     build_system( hostile, hostile_p1 );
     sys = sim_system();
 
-    /* Canaries the probes would corrupt if the kernel followed the pointers. */
+    /* Corrupted if the kernel follows a bad pointer. */
     guard = sim_mem_ptr( SIM_KERNEL_GUARD, 4U );
     victim = sim_mem_ptr( sys->domain_base[ 1 ] + 16U, 4U );
     SIM_REQUIRE( ( guard != NULL ) && ( victim != NULL ) );
@@ -392,15 +358,12 @@ static void test_kernel_rejects_hostile_calls( void )
         s_probe[ H_WRITE_WRONG_SIZE_LARGE ], MAXRTOS_ERR_INVALID_ARG );
     SIM_EXPECT_EQ( s_probe[ H_LEGITIMATE_WRITE ], MAXRTOS_OK );
 
-    /* Partition 1 reads SA and writes SB: the other directions are refused. */
     SIM_EXPECT_EQ( s_p1_write_on_read_only, MAXRTOS_ERR_INVALID_ID );
     SIM_EXPECT_EQ( s_p1_read_on_write_only_port, MAXRTOS_ERR_INVALID_ID );
 
-    /* Nothing was read or written through a hostile pointer... */
     SIM_EXPECT_EQ( *guard, CANARY );
     SIM_EXPECT_EQ( *victim, CANARY );
 
-    /* ...only the legitimate write reached the port... */
     SIM_REQUIRE_EQ(
         maxrtos_kernel_sampling_port_read(
             SA, &seen, sizeof( seen ), sys->process_id[ 1 ][ 0 ] ),
@@ -408,7 +371,6 @@ static void test_kernel_rejects_hostile_calls( void )
     SIM_EXPECT_EQ( seen.value, 0x600DU );
     SIM_EXPECT_EQ( seen.complement, ~0x600DU );
 
-    /* ...and nothing faulted. */
     SIM_EXPECT( !sim_halted() );
 
     sim_shutdown();

@@ -3,7 +3,7 @@
 The production kernel and the hardware-independent part of the Cortex-M7
 architecture layer, compiled **unchanged** for the host and run on a
 **virtual Cortex-M7**. Scenarios drive it through the same public API an
-application uses (`maxrtos_yield`, `maxrtos_queue_port_*`), inject faults, and
+application uses (`maxrtos_timed_wait`, `maxrtos_queue_port_*`), inject faults, and
 judge the expected behaviour.
 
 ```

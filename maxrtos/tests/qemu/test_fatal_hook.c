@@ -1,11 +1,9 @@
 /**
  * @file test_fatal_hook.c
- * @brief An application can take over when the kernel cannot continue.
+ * @brief A fault no process can be blamed for ends in the
+ *        application's maxrtos_arch_fatal().
  *
- * The poll function, which runs in the SysTick handler, executes BKPT. With no
- * debugger that is a HardFault that cannot be blamed on a process, so it must
- * end in maxrtos_arch_fatal(), and the strong definition below, which replaces
- * the kernel's weak halt, must be the one that runs.
+ * The poll function causes it with a BKPT in the SysTick handler.
  */
 
 #include "harness.h"
@@ -22,7 +20,7 @@ static void control_main( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -31,12 +29,11 @@ static void application_main( void * arg )
     ( void ) arg;
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* The application's own response; a real one would log and reset. It runs
- * in HardFault, which the SysTick poll cannot preempt, so it ends the test. */
+/* Replaces the kernel's weak definition. */
 void maxrtos_arch_fatal( void )
 {
     EMU_RES[ C_FATAL_CALLS ]++;
@@ -75,7 +72,6 @@ int emu_test_poll( uint32_t tick )
         __asm volatile( "bkpt #0" );
     }
 
-    /* The verdict comes from the hook itself; reaching the tick limit means
-     * it never ran. */
+    /* The hook ends the test. The tick limit means it never ran. */
     return EMU_RUNNING;
 }

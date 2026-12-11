@@ -1,25 +1,6 @@
 /**
  * @file test_ipc_queue_port.c
- * @brief Queuing ports through the real SVC path, MPU and scheduler.
- *
- * Verifies
- * - A blocked receive returns exactly the message sent, whether
- *   the sender is in the same partition or another one.
- * - A timed wait expires no earlier than its timeout, returns
- *   MAXRTOS_ERR_TIMEOUT, and leaves the port consistent.
- * - A stream through a bounded queue between partitions loses,
- *   duplicates and reorders nothing, with both sides blocking.
- * - A full queue rejects a non-blocking send, and a blocked
- *   sender is admitted, in order, when a slot frees.
- * - The kernel never dereferences a pointer the caller could not
- *   access itself: kernel memory, another partition's memory and
- *   malformed ranges are rejected, and nothing is read, written or
- *   disturbed.
- * - A port is named by ID, never by address, and only by a partition the
- *   port lists as a sender (to send) or a receiver (to receive): an ID past
- *   the pool, an address, a non-member and the wrong direction are all
- *   refused.
- * - A message whose size differs from the port's is rejected.
+ * @brief Queuing ports through the SVC path, MPU and scheduler.
  */
 
 #include "sim_system.h"
@@ -27,7 +8,7 @@
 
 #include "maxrtos/kernel/queue_port.h"
 #include "maxrtos/queue_port.h"
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define QA ( sim_system()->port_id[ 0 ] ) /* send and receive: partition 0 */
 #define QB                                                                     \
@@ -37,8 +18,7 @@
 
 #define CANARY ( 0xC0FFEE42UL )
 
-/* The number of messages on a port, as the kernel holds it: asked on behalf of
- * the first process of the first partition (a member of QA and QB). */
+/* Asked as a member of QA and QB. */
 static size_t kernel_count( maxrtos_queue_port_id_t port )
 {
     return maxrtos_kernel_queue_port_count(
@@ -75,7 +55,7 @@ static void idle_yield( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -83,7 +63,7 @@ static void yield_n( uint32_t n )
 {
     while( n-- > 0U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -123,10 +103,6 @@ static void build_ipc_system(
 
     sim_build( &spec );
 }
-
-/* ------------------------------------------------------------------------ */
-/* blocking receive */
-/* ------------------------------------------------------------------------ */
 
 static volatile maxrtos_status_t s_status;
 static volatile uint32_t s_data;
@@ -204,7 +180,6 @@ static void test_blocked_receive_across_partitions( void )
     s_status = MAXRTOS_ERR_INVALID_STATE;
     s_data = 0U;
 
-    /* Receiver in partition 1, sender in partition 0. */
     build_ipc_system(
         idle_yield, sender_to_qb_after_delay, receiver_on_qb, idle_yield );
     SIM_REQUIRE( sim_start( 200U ) );
@@ -214,10 +189,6 @@ static void test_blocked_receive_across_partitions( void )
     SIM_EXPECT_EQ( s_data, 0xBEEF0002UL );
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* timed wait */
-/* ------------------------------------------------------------------------ */
 
 #define TIMEOUT_TICKS ( 7U )
 
@@ -249,20 +220,14 @@ static void test_timed_receive_expires_and_leaves_port_consistent( void )
     SIM_REQUIRE_EQ( s_done, 1U );
     SIM_EXPECT_EQ( s_status, MAXRTOS_ERR_TIMEOUT );
 
-    /* Never early; and it resumes within its own partition's next chance
-     * (at most one major frame, 8 ticks, after the deadline). */
+    /* Never early, and at most a major frame late. */
     SIM_EXPECT( s_wait_ended >= s_wait_started + TIMEOUT_TICKS );
     SIM_EXPECT( s_wait_ended <= s_wait_started + TIMEOUT_TICKS + 8U );
 
-    /* The port is intact: nothing queued, and it still works. */
     SIM_EXPECT_EQ( kernel_count( QA ), 0U );
     SIM_EXPECT_EQ( waiting_receivers_of( QA ), 0U );
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* stream between partitions */
-/* ------------------------------------------------------------------------ */
 
 #define STREAM_LENGTH ( 500U )
 
@@ -334,16 +299,11 @@ static void test_stream_between_partitions_loses_nothing( void )
     SIM_EXPECT_EQ( s_stream_errors, 0U );
     SIM_EXPECT( s_done_tick != 0U );
 
-    /* Everything drained; no process left parked on the port. */
     SIM_EXPECT_EQ( kernel_count( QB ), 0U );
     SIM_EXPECT_EQ( waiting_senders_of( QB ), 0U );
     SIM_EXPECT_EQ( sim_model_violations(), 0U );
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* capacity and blocked senders */
-/* ------------------------------------------------------------------------ */
 
 static volatile maxrtos_status_t s_fill_status[ 4 ];
 static volatile maxrtos_status_t s_full_status;
@@ -366,7 +326,7 @@ static void filler( void * arg )
     value = 5U;
     s_full_status = maxrtos_queue_port_send( QA, &value, sizeof( value ), 0U );
 
-    /* Blocks: the queue is full and its peer will make room. */
+    /* Blocks: the queue is full. */
     value = 99U;
     s_blocked_send_status = maxrtos_queue_port_send(
         QA, &value, sizeof( value ), MAXRTOS_TIMEOUT_INFINITE );
@@ -381,10 +341,9 @@ static void drainer( void * arg )
 
     ( void ) arg;
 
-    /* Wait until the filler has filled the queue and blocked. */
     while( maxrtos_queue_port_count( QA ) < 4U )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     yield_n( 20U );
@@ -398,7 +357,7 @@ static void drainer( void * arg )
         }
         else
         {
-            maxrtos_yield();
+            ( void ) maxrtos_timed_wait( 0 );
         }
     }
 
@@ -427,7 +386,7 @@ static void test_full_queue_rejects_and_blocked_sender_is_admitted_in_order(
     SIM_REQUIRE_EQ( s_done, 1U );
     SIM_EXPECT_EQ( s_blocked_send_status, MAXRTOS_OK );
 
-    /* FIFO order, with the blocked sender's message last. */
+    /* The blocked sender's message is last. */
     SIM_REQUIRE_EQ( s_drained_count, 5U );
     SIM_EXPECT_EQ( s_drained[ 0 ], 1U );
     SIM_EXPECT_EQ( s_drained[ 1 ], 2U );
@@ -436,10 +395,6 @@ static void test_full_queue_rejects_and_blocked_sender_is_admitted_in_order(
     SIM_EXPECT_EQ( s_drained[ 4 ], 99U );
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* hostile pointers */
-/* ------------------------------------------------------------------------ */
 
 enum
 {
@@ -472,7 +427,7 @@ static void hostile( void * arg )
 
     ( void ) arg;
 
-    /* Something for the receive probes to (try to) take. */
+    /* So the receive probes have something to take. */
     ( void ) maxrtos_queue_port_send( QA, &good, sizeof( good ), 0U );
 
     s_probe[ H_SEND_KERNEL_MESSAGE ] =
@@ -488,8 +443,7 @@ static void hostile( void * arg )
     s_probe[ H_BUFFER_IN_OTHER_PARTITION ] = ( uint32_t ) sim_queue_receive_raw(
         QA, sys->domain_base[ 1 ] + 16U, 4U, 0U );
 
-    /* An ID past the pool, the "no port" sentinel, and an address the caller
-     * could once have used as a port: none names a port. */
+    /* None of these is a port. */
     s_probe[ H_PORT_ID_OUT_OF_RANGE ] = ( uint32_t ) sim_queue_send_raw(
         MAXRTOS_MAX_QUEUE_PORTS, sim_ptr_to_uaddr( &good ), 4U, 0U );
     s_probe[ H_PORT_ID_INVALID ] = ( uint32_t ) sim_queue_send_raw(
@@ -497,14 +451,14 @@ static void hostile( void * arg )
     s_probe[ H_PORT_ID_IS_AN_ADDRESS ] = ( uint32_t ) sim_queue_send_raw(
         sys->domain_base[ 0 ] + 64U, sim_ptr_to_uaddr( &good ), 4U, 0U );
 
-    /* Port QC exists but partition 0 is not on it, as sender or receiver. */
+    /* Partition 0 is not on QC. */
     s_probe[ H_PORT_NOT_A_MEMBER_SEND ] = ( uint32_t ) sim_queue_send_raw(
         QC, sim_ptr_to_uaddr( &good ), 4U, 0U );
     s_probe[ H_PORT_NOT_A_MEMBER_RECEIVE ] = ( uint32_t ) sim_queue_receive_raw(
         QC, sim_ptr_to_uaddr( &good ), 4U, 0U );
     s_probe[ H_COUNT_NOT_A_MEMBER ] = sim_queue_count_raw( QC );
 
-    /* QD: partition 0 only sends. Receiving on it is refused. */
+    /* Partition 0 only sends on QD. */
     s_probe[ H_RECEIVE_ON_SEND_ONLY_PORT ] = ( uint32_t ) sim_queue_receive_raw(
         QD, sim_ptr_to_uaddr( &good ), 4U, 0U );
 
@@ -514,8 +468,7 @@ static void hostile( void * arg )
     s_probe[ H_SIZE_ZERO ] = ( uint32_t ) sim_queue_send_raw(
         QA, sim_ptr_to_uaddr( &good ), 0U, 0U );
 
-    /* Rejection is not blanket: a legitimate call still works, and so does
-     * the send direction of QD. */
+    /* Legitimate calls still work. */
     s_probe[ H_LEGITIMATE_SEND ] =
         ( uint32_t ) maxrtos_queue_port_send( QA, &good, sizeof( good ), 0U );
     s_probe[ H_LEGITIMATE_SEND_ON_QD ] =
@@ -525,7 +478,7 @@ static void hostile( void * arg )
     idle_yield( NULL );
 }
 
-/* Partition 1 receives on QD but does not send on it. */
+/* Partition 1 only receives on QD. */
 static void hostile_p1( void * arg )
 {
     uint32_t good = 0x600DU;
@@ -551,7 +504,7 @@ static void test_kernel_rejects_hostile_pointers( void )
     build_ipc_system( hostile, idle_yield, hostile_p1, idle_yield );
     sys = sim_system();
 
-    /* Canaries the probes would corrupt if the kernel followed the pointers. */
+    /* Corrupted if the kernel follows a bad pointer. */
     guard = sim_mem_ptr( SIM_KERNEL_GUARD, 4U );
     victim = sim_mem_ptr( sys->domain_base[ 1 ] + 16U, 4U );
     SIM_REQUIRE( ( guard != NULL ) && ( victim != NULL ) );
@@ -587,11 +540,9 @@ static void test_kernel_rejects_hostile_pointers( void )
     SIM_EXPECT_EQ(
         s_probe[ H_SEND_ON_RECEIVE_ONLY_PORT ], MAXRTOS_ERR_INVALID_ID );
 
-    /* Nothing was read or written through a hostile pointer... */
     SIM_EXPECT_EQ( *guard, canary_before );
     SIM_EXPECT_EQ( *victim, canary_before );
 
-    /* ...the good messages are the only ones queued, and nothing faulted. */
     SIM_EXPECT_EQ( kernel_count( QA ), 2U );
     SIM_EXPECT_EQ( kernel_count( QD ), 1U );
     SIM_EXPECT_EQ(
@@ -608,10 +559,6 @@ static void test_kernel_rejects_hostile_pointers( void )
 
     sim_shutdown();
 }
-
-/* ------------------------------------------------------------------------ */
-/* message size */
-/* ------------------------------------------------------------------------ */
 
 static volatile maxrtos_status_t s_size_status[ 3 ];
 

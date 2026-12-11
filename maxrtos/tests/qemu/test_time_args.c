@@ -1,12 +1,8 @@
 /**
  * @file test_time_args.c
- * @brief 64-bit times cross the system call boundary whole, and negative
- *        timeouts are rejected.
+ * @brief 64-bit times pass through system calls whole.
  *
- * Every blocking call waits with a timeout whose low word alone is one tick,
- * and is released a few ticks later: losing the high word would time it out.
- * The kernel time is moved past 32 bits first, so maxrtos_get_time() has to
- * return both words.
+ * Each timeout's low word is one tick, so losing the high word times out early.
  */
 
 #include "harness.h"
@@ -61,7 +57,7 @@ static void count_rejection( maxrtos_status_t status )
     }
 }
 
-/* A wait passes if it was released, not timed out. */
+/* Passes if released, not timed out. */
 static void judge(
     uint32_t step,
     maxrtos_status_t status,
@@ -97,7 +93,7 @@ static void control_main( void * arg )
     while( ( maxrtos_get_time() < LATE_TIME ) ||
            ( EMU_RES[ R_OWNS_MUTEX ] == 0U ) )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     count_rejection( maxrtos_timed_wait( NEGATIVE ) );
@@ -126,7 +122,7 @@ static void control_main( void * arg )
             BUFFER_ID, &value, sizeof( value ), LONG_TIMEOUT ),
         start );
 
-    /* The buffer holds one message: fill it, then wait for room. */
+    /* Holds one message, so the next send waits. */
     ( void ) maxrtos_buffer_send( BUFFER_ID, &value, sizeof( value ), 0 );
     start = begin( STEP_BUFFER_SEND );
     judge(
@@ -156,7 +152,7 @@ static void control_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -167,14 +163,14 @@ static void hold_during( uint32_t step )
 
     while( EMU_RES[ R_STEP ] != step )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     start = maxrtos_get_time();
 
     while( ( maxrtos_get_time() - start ) < ( HOLD + EMU_TICKS( 1U ) ) )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -208,7 +204,7 @@ static void control_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -218,7 +214,7 @@ static void application_main( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -229,7 +225,7 @@ static void application_aux( void * arg )
 
     while( maxrtos_get_time() < LATE_TIME )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 
     EMU_RES[ R_DELAY_STARTED ] = 1U;
@@ -238,7 +234,7 @@ static void application_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

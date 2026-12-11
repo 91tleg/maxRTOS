@@ -1,13 +1,10 @@
 /**
  * @file test_fpu_yield.c
- * @brief A process that has not used the FPU cannot read what another left
- *        in it, whether it is switched to by a yield or by a blocking call.
+ * @brief A process that has not used the FPU cannot read another's
+ *        values.
  *
- * In each partition the main process fills the FPU registers and FPSCR and
- * then gives way: the control one by yielding, the application one by a timed
- * wait. The aux process's first FPU instruction must find them all zero. It
- * then faults, so its next life has not used the FPU again. The main
- * processes check that their own values survive.
+ * The main processes fill the registers, then yield or wait. The aux processes
+ * must read zeros, then fault so that they forget the FPU.
  */
 
 #include "fpu_test.h"
@@ -46,7 +43,7 @@ static void holder(
         }
         else
         {
-            maxrtos_yield();
+            ( void ) maxrtos_timed_wait( 0 );
         }
 
         fp_check_registers( R_FIRST_WHO, R_ERR, who, want, fpscr );
@@ -60,7 +57,6 @@ static void reader(
     fp_check_zero( R_FIRST_WHO, R_LEAKS, who );
     EMU_RES[ checks ]++;
 
-    /* Restart, to forget the FPU state. */
     *EMU_KERNEL_ADDRESS = 1U;
 }
 

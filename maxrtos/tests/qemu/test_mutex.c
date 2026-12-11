@@ -1,12 +1,6 @@
 /**
  * @file test_mutex.c
- * @brief Mutex mutual exclusion, blocking hand-off and partition binding.
- *
- * control_main and control_aux contend for one mutex. Each holds it
- * across a yield, which forces the other to run and try to lock: the
- * contender must block (not enter the critical section) until the
- * holder unlocks. A shared flag records any overlap. A process of the
- * other partition must be refused the mutex outright.
+ * @brief One holder at a time, and the other partition is refused.
  */
 
 #include "harness.h"
@@ -42,7 +36,7 @@ static void section(
     if( status == MAXRTOS_ERR_TIMEOUT )
     {
         EMU_RES[ C_AUX_TRYLOCK_FAILS ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
         return;
     }
 
@@ -59,8 +53,8 @@ static void section(
 
     EMU_RES[ C_IN_CRITICAL ] = 1U;
 
-    /* Force the peer to run while the lock is held. */
-    maxrtos_yield();
+    /* Let the peer try the lock. */
+    ( void ) maxrtos_timed_wait( 0 );
 
     EMU_RES[ C_IN_CRITICAL ] = 0U;
     EMU_RES[ counter ]++;
@@ -87,7 +81,7 @@ static void control_aux( void * arg )
 
     for( ;; )
     {
-        /* A bounded wait: it may time out, which must be harmless. */
+        /* May time out. */
         section( C_AUX_SECTIONS, 50U );
     }
 }
@@ -104,7 +98,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -115,7 +109,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

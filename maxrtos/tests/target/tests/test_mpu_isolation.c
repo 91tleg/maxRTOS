@@ -1,21 +1,7 @@
 /**
  * @file test_mpu_isolation.c
- * @brief The MPU stops every kind of forbidden access, on real hardware.
- *
- * Unprivileged processes attempt one forbidden access each, one per stage:
- * another partition's memory (read and write), flash, privileged kernel
- * memory, a peripheral, and code execution from a non-executable region. For
- * each, the hardware must raise a MemManage fault with exactly the right CFSR
- * bits and the right fault address, nothing may reach the HardFault path, the
- * victim memory must be unchanged, the health monitor must restart the
- * offender, and the other processes must keep running.
- *
- * IPC ports are among the kernel memory: their state, wait lists and message
- * storage are in the kernel's .bss, the same region as the kernel victim
- * below, and no MPU region gives a partition access to them.
- *
- * QEMU checks that a fault is contained. Only the real MPU says which fault
- * status and address it reports.
+ * @brief Each forbidden access faults with the right status and
+ *        address, and only the offender is restarted.
  */
 
 #include "target_stages.h"
@@ -80,8 +66,7 @@ static volatile uint32_t * target_of( uint32_t stage )
 {
     volatile uint32_t * target = k_stages[ stage ].target;
 
-    /* Linker-symbol addresses are not constant expressions on every
-     * toolchain, so those targets are filled in here. */
+    /* These addresses are not compile-time constants. */
     switch( stage )
     {
         case 0U:
@@ -111,7 +96,7 @@ static hs_expect_t expect_for( uint32_t stage )
 
     if( k_stages[ stage ].action == ACT_EXECUTE )
     {
-        /* An instruction fetch violation does not give a fault address. */
+        /* An instruction fetch gives no fault address. */
         e.cfsr = TARGET_CFSR_IACCVIOL;
         e.mmfar = 0U;
     }
@@ -157,7 +142,7 @@ static void injector( uint32_t owner )
             hs_escaped( stage );
         }
 
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -167,7 +152,7 @@ static void control_aux( void * arg )
 
     ( void ) arg;
 
-    /* An allowed access must not fault: the partition's own domain. */
+    /* The partition's own memory must not fault. */
     *own = 0x11111111UL;
 
     injector( OWNER_CONTROL );
@@ -190,7 +175,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ HS_BEAT_CONTROL ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -199,7 +184,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ HS_BEAT_APPLICATION ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -207,8 +192,7 @@ void emu_test_setup( void )
 {
     uint32_t i;
 
-    /* Plant the victims (privileged, before any process runs) and remember
-     * what every target holds so the poll can prove it was not written. */
+    /* Plant values, to check later that they were not written. */
     CONTROL_DOMAIN[ 0 ] = SENTINEL;
     APPLICATION_DOMAIN[ 0 ] = SENTINEL;
     *( volatile uint16_t * ) EXEC_STUB = BX_LR;

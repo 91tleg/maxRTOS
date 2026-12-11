@@ -22,16 +22,28 @@ maxrtos_status_t maxrtos_periodic_wait( void )
 
 maxrtos_status_t maxrtos_timed_wait( maxrtos_time_t delay )
 {
-    register uint32_t r0 __asm( "r0" ) = ( uint32_t ) delay;
-    register uint32_t r1 __asm( "r1" ) =
-        ( uint32_t ) ( ( uint64_t ) delay >> 32U );
+    maxrtos_status_t status = MAXRTOS_OK;
 
-    __asm volatile( "svc %2"
-                    : "+r"( r0 )
-                    : "r"( r1 ), "i"( MAXRTOS_SVC_TIMED_WAIT )
-                    : "memory" );
+    if( delay == 0 )
+    {
+        /* A yield, which SVC_Handler switches on directly. */
+        __asm volatile( "svc %0" : : "i"( MAXRTOS_SVC_YIELD ) : "memory" );
+    }
+    else
+    {
+        register uint32_t r0 __asm( "r0" ) = ( uint32_t ) delay;
+        register uint32_t r1 __asm( "r1" ) =
+            ( uint32_t ) ( ( uint64_t ) delay >> 32U );
 
-    return ( maxrtos_status_t ) r0;
+        __asm volatile( "svc %2"
+                        : "+r"( r0 )
+                        : "r"( r1 ), "i"( MAXRTOS_SVC_TIMED_WAIT )
+                        : "memory" );
+
+        status = ( maxrtos_status_t ) r0;
+    }
+
+    return status;
 }
 
 maxrtos_time_t maxrtos_get_time( void )

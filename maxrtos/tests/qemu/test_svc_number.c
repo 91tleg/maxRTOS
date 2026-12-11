@@ -29,7 +29,7 @@ static void idle_peer( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -40,7 +40,7 @@ static void other_partition( void * arg )
     for( ;; )
     {
         EMU_RES[ C_OTHER ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

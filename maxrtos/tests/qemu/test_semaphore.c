@@ -1,12 +1,7 @@
 /**
  * @file test_semaphore.c
- * @brief Counting semaphore: producer/consumer, maximum, partition binding.
- *
- * control_main signals a semaphore (maximum 4) and control_aux waits on it.
- * Every unit taken must have been given (consumed never exceeds produced),
- * the count must never pass its maximum (a signal at the maximum must fail
- * with OVERFLOW and be observed), and a process of the other partition must be
- * refused.
+ * @brief A semaphore never passes its maximum, and the other partition
+ *        is refused.
  */
 
 #include "harness.h"
@@ -42,8 +37,7 @@ static void control_main( void * arg )
     {
         uint32_t i;
 
-        /* A burst larger than the maximum, so the top is actually reached
-         * before the consumer gets to run. */
+        /* More than the maximum, to reach it. */
         for( i = 0U; i < ( SEM_MAX + 2U ); i++ )
         {
             maxrtos_status_t status;
@@ -64,11 +58,10 @@ static void control_main( void * arg )
             }
         }
 
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
-/* The status snapshot must always be self-consistent. */
 static void check_status( void )
 {
     maxrtos_semaphore_status_t st;
@@ -88,8 +81,7 @@ static void check_status( void )
         EMU_RES[ C_STATUS_CHECKS ]++;
     }
 
-    /* A destination outside the caller's partition must be refused, not
-     * written by the kernel. */
+    /* Outside the caller's partition: must be refused. */
     if( maxrtos_semaphore_get_status(
             SEM_ID,
             ( maxrtos_semaphore_status_t * ) ( void * ) EMU_KERNEL_ADDRESS ) !=
@@ -109,7 +101,7 @@ static void control_aux( void * arg )
 
         check_status();
 
-        /* A bounded wait: expiring must be harmless. */
+        /* May time out. */
         status = maxrtos_semaphore_wait( SEM_ID, EMU_TICKS( 50U ) );
 
         if( status == MAXRTOS_OK )
@@ -142,7 +134,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -153,7 +145,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -200,8 +192,7 @@ int emu_test_poll( uint32_t tick )
         return EMU_FAILED( "a unit was taken that was never given" );
     }
 
-    /* SEM_MAX units can sit in the count, plus the one the consumer has
-     * been handed but not yet counted. */
+    /* +1 for a unit handed over but not yet counted. */
     if( ( produced - consumed ) > ( SEM_MAX + 1U ) )
     {
         return EMU_FAILED( "the count passed its maximum" );

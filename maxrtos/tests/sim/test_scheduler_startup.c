@@ -1,16 +1,6 @@
 /**
  * @file test_scheduler_startup.c
  * @brief maxrtos_scheduler_start() and the first dispatch.
- *
- * Verifies
- * - Every READY process created before start is registered with
- *   its partition and gets to run.
- * - Processes that are not READY (suspended) are never run.
- * - The major frame starts at tick zero with the first slot's
- *   partition, and that partition's memory is mapped before
- *   any of its code executes.
- * - Starting with no runnable process stops safely and says why.
- * - A first slot with nothing to run idles until the next one.
  */
 
 #include "sim_system.h"
@@ -31,11 +21,11 @@ static volatile uint32_t s_first_region_valid;
         for( ;; )                                                              \
         {                                                                      \
             s_ran[ n_ ]++;                                                     \
-            maxrtos_yield();                                                   \
+            ( void ) maxrtos_timed_wait( 0 );                                  \
         }                                                                      \
     }
 
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 RUNNER( 0 )
 RUNNER( 1 )
@@ -90,7 +80,7 @@ static void test_suspended_process_is_never_run( void )
     sim_build( &spec );
     sys = sim_system();
 
-    /* Created but administratively stopped before the scheduler starts. */
+    /* Suspended before the scheduler starts. */
     SIM_REQUIRE_EQ(
         maxrtos_process_set_state(
             sys->process_id[ 0 ][ 1 ], MAXRTOS_PROCESS_STATE_SUSPENDED ),
@@ -108,8 +98,7 @@ static void probe_entry( void * arg )
 {
     ( void ) arg;
 
-    /* Runs in partition 0's first slot: its own memory must already be
-     * accessible. Reads through the MPU as unprivileged code. */
+    /* The partition's memory must already be mapped. */
     {
         sim_system_t * sys = sim_system();
         uint32_t value;
@@ -120,7 +109,7 @@ static void probe_entry( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -139,10 +128,9 @@ static void test_first_dispatch_maps_the_first_partitions_memory( void )
 
     SIM_REQUIRE( sim_start( 3U ) );
 
-    /* The very first code that ran in partition 0 could read its domain. */
     SIM_EXPECT_EQ( s_first_region_valid, 1U );
 
-    /* The partition slot (MPU region 8) describes partition 0's domain. */
+    /* Region 8 is partition 0's domain. */
     SIM_REQUIRE( sim_mpu_region_info( 8U, &base, &size, &access ) );
     SIM_EXPECT_EQ( base, sys->domain_base[ 0 ] );
     SIM_EXPECT_EQ( size, sys->domain_size[ 0 ] );

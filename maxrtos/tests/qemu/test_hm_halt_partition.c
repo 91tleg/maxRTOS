@@ -1,11 +1,6 @@
 /**
  * @file test_hm_halt_partition.c
- * @brief HALT_PARTITION stops one partition without stopping the system.
- *
- * Same fault as test_hm_restart_process, but the control partition is
- * configured to halt on a memory fault. After the fault, no process of
- * that partition may run again (not even its healthy peer), while the
- * other partition keeps running and the system keeps taking ticks.
+ * @brief halt_partition stops the faulting partition and only it.
  */
 
 #include "harness.h"
@@ -18,8 +13,7 @@ enum
     C_APPLICATION_AUX
 };
 
-/* Ticks after the fault before the halted partition is sampled, so that
- * anything still in flight has settled. */
+/* Let anything in flight settle. */
 #define SETTLE_TICKS  ( 20U )
 #define OBSERVE_TICKS ( 60U )
 #define MIN_PROGRESS  ( 20U )
@@ -30,7 +24,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_CONTROL_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_main( void * arg )
@@ -39,7 +33,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -48,7 +42,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

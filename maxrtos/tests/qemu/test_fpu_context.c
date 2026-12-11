@@ -1,30 +1,12 @@
 /**
  * @file test_fpu_context.c
- * @brief The FPU state of a process survives every kind of context switch,
- *        and never reaches another process.
+ * @brief FPU state survives every kind of switch and never reaches
+ *        another process.
  *
- * Needs this file built with -mfpu=fpv5-d16 -mfloat-abi=softfp (the CMake
- * targets do).
- *
- * Four processes:
- *
- * - control_main and application_main load all of s0-s31 and FPSCR with a
- *   pattern of their own, then keep running through yields, SVCs and long
- *   stretches that the end of the partition's slot interrupts at an arbitrary
- *   instruction, and check every register and FPSCR afterwards. The
- *   application one also does double-precision arithmetic the compiler
- *   allocates registers for and checks the exact result.
- * - control_aux loads a pattern and blocks in a queue receive. It is woken
- *   by control_main from another context switch, which also writes the
- *   result of the call into its saved frame; the registers, FPSCR, status and
- *   message must all be right.
- * - application_aux checks, as the first FPU instruction of each of its
- *   lives, that the registers hold zero and FPSCR is zero, whatever the
- *   others left. It then dirties them and faults, in lives that alternate
- *   between a deep stack (which also yields while holding the state) and a
- *   shallow one. The health monitor restarts it, which discards a context
- *   that still has FPU state and a pending lazy stacking; the next life must
- *   find zero again and run from a clean entry.
+ * - control_main, application_main: hold patterns across yields and preemption.
+ * - control_aux: holds a pattern while blocked in a receive.
+ * - application_aux: must read zeros on first use, then faults with the state
+ *   live.
  */
 
 #include "fpu_test.h"
@@ -64,8 +46,7 @@ enum
     R_FIRST_ERR_WANT
 };
 
-/* Exact double-precision arithmetic that the compiler allocates registers
- * for, with calls in the middle of it that switch contexts. */
+/* Switches contexts in the middle of compiler-allocated FPU work. */
 static uint32_t double_workload( void )
 {
     double acc = 0.0;
@@ -77,18 +58,14 @@ static uint32_t double_workload( void )
 
         if( ( i % 128U ) == 0U )
         {
-            maxrtos_yield();
+            ( void ) maxrtos_timed_wait( 0 );
         }
     }
 
     return ( acc == DOUBLE_EXPECTED ) ? 1U : 0U;
 }
 
-/* ---- the processes --------------------------------------------------------
- */
-
-/* Worker with the rounding mode "toward plus infinity". Also the sender for
- * control_aux. */
+/* Rounds toward plus infinity. Also sends to control_aux. */
 static void control_main( void * arg )
 {
     uint32_t want[ 32 ];
@@ -109,17 +86,16 @@ static void control_main( void * arg )
                 fp_spin_ticks( 2U );
                 break;
             case 1U:
-                maxrtos_yield();
+                ( void ) maxrtos_timed_wait( 0 );
                 break;
             default:
-                maxrtos_yield();
-                maxrtos_yield();
+                ( void ) maxrtos_timed_wait( 0 );
+                ( void ) maxrtos_timed_wait( 0 );
                 break;
         }
 
         fp_check_registers( R_FIRST_ERR_WHO, R_A_ERR, 1U, want, fpscr );
 
-        /* Wake control_aux with the next token if it has room. */
         if( ( EMU_RES[ R_A_SENT ] - EMU_RES[ R_B_ITER ] ) < 3U )
         {
             uint32_t token = EMU_RES[ R_A_SENT ];
@@ -136,7 +112,6 @@ static void control_main( void * arg )
     }
 }
 
-/* Blocks in a receive holding its registers. */
 static void control_aux( void * arg )
 {
     uint32_t want[ 32 ];
@@ -174,7 +149,7 @@ static void control_aux( void * arg )
     }
 }
 
-/* Worker with rounding mode "toward minus infinity", and the arithmetic. */
+/* Rounds toward minus infinity. */
 static void application_main( void * arg )
 {
     uint32_t want[ 32 ];
@@ -191,10 +166,7 @@ static void application_main( void * arg )
 
         if( ( n % 4U ) == 3U )
         {
-            /* The compiler's own use of the registers runs between the
-             * load and the check, so it must put them back. It cannot
-             * assume they hold the pattern, and the pattern is checked
-             * after, so reload first. */
+            /* The workload used the registers, so reload before checking. */
             if( double_workload() == 1U )
             {
                 EMU_RES[ R_C_DOUBLE_RUNS ]++;
@@ -214,7 +186,7 @@ static void application_main( void * arg )
                 fp_spin_ticks( 1U );
                 break;
             case 1U:
-                maxrtos_yield();
+                ( void ) maxrtos_timed_wait( 0 );
                 break;
             default:
                 fp_spin_ticks( 3U );
@@ -226,8 +198,7 @@ static void application_main( void * arg )
     }
 }
 
-/* A life with a deep stack: all of s0-s31 checked and dirtied, a switch away
- * while holding them, then a fault. */
+/* Dirties the registers on a deep stack, yields, then faults. */
 static void __attribute__( ( noinline ) ) deep_life( uint32_t life )
 {
     uint32_t seen[ 32 ];
@@ -235,8 +206,7 @@ static void __attribute__( ( noinline ) ) deep_life( uint32_t life )
     uint32_t dirt[ 32 ];
     uint32_t i;
 
-    /* Whatever else the other processes keep in the registers, this is a
-     * process that has never used the FPU. */
+    /* This life has not used the FPU yet: expect zeros. */
     fp_store( seen );
     seen_fpscr = fpscr_read();
 
@@ -255,13 +225,11 @@ static void __attribute__( ( noinline ) ) deep_life( uint32_t life )
 
     EMU_RES[ R_D_LIVES ] = life + 1U;
 
-    /* Dirty it all, including a rounding mode and flags, and be switched out
-     * with it. */
     fp_make_pattern( dirt, 4U, life );
     fp_load( dirt );
     fpscr_write( ( 1UL << FPSCR_RMODE_SHIFT ) | 0x1FU );
-    maxrtos_yield();
-    maxrtos_yield();
+    ( void ) maxrtos_timed_wait( 0 );
+    ( void ) maxrtos_timed_wait( 0 );
     fp_check_registers(
         R_FIRST_ERR_WHO,
         R_D_ERR,
@@ -273,20 +241,14 @@ static void __attribute__( ( noinline ) ) deep_life( uint32_t life )
     *EMU_KERNEL_ADDRESS = 0xDEADU;
 }
 
-/* The argument the observer is created with: it is in the new context's r0,
- * at the top of the stack. */
+/* Passed in r0, to check that a restart leaves the new frame intact. */
 #define OBSERVER_ARG ( ( void * ) 0xA5C3E10FUL )
 
-/* Each life: the first FPU instruction must see zeros. Then dirty the state
- * and fault with it live. Lives alternate between a deep stack and a shallow
- * one.
+/* Each life must read zeros, then faults with FPU state live.
  *
- * The shallow life is inline here and moves the stack pointer to the very top
- * before it faults: the exception frame (extended, with the room reserved for
- * the lazy stacking of s0-s15) lies exactly where the restarted process's new
- * initial frame is built. A pending lazy stacking that was not cancelled
- * would write s0-s15 over that new frame, and the argument in r0 would
- * change. */
+ * The shallow life faults with the stack pointer at the very top, so its frame
+ * is where the new one is built: a lazy save that was not cancelled would
+ * overwrite it. */
 static void application_aux( void * arg )
 {
     uint32_t const life = EMU_RES[ R_D_LIVES ];
@@ -334,9 +296,8 @@ static void application_aux( void * arg )
             EMU_RES[ R_D_LIVES ] = life + 1U;
             EMU_RES[ R_D_FAULTS ]++;
 
-            /* Move the stack pointer to the very top first: this is the
-             * shallowest a process can fault, which no compiled function can
-             * reach on its own. The asm does not return. */
+            /* No compiled function can fault with the stack pointer at the very
+             * top. */
             __asm volatile( "vmov s0, %0\n\t"
                             "vmov s15, %0\n\t"
                             "vmov s16, %0\n\t"
@@ -355,7 +316,7 @@ static void application_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -365,8 +326,6 @@ void emu_test_setup( void )
     EMU_CREATE( control_aux, PARTITION_ID_control, control_aux );
     EMU_CREATE( application_main, PARTITION_ID_application, application_main );
 
-    /* The observer is created with an argument, to see that a restart leaves
-     * its new initial frame intact. */
     {
         maxrtos_process_id_t id;
 
@@ -379,8 +338,7 @@ void emu_test_setup( void )
                 OBSERVER_ARG,
                 &id ) != MAXRTOS_OK )
         {
-            /* As EMU_CREATE does: the test cannot run, and the tick limit
-             * reports it. */
+            /* The tick limit reports it. */
             emu_fail_reason = "process create failed";
             for( ;; )
             {
@@ -407,8 +365,6 @@ int emu_test_poll( uint32_t tick )
 
     ( void ) tick;
 
-    /* The first error ends the test, with who and which register in the
-     * results for the debugger. */
     CHECK( errors == 0U, "FPU state corrupted or leaked (see R_FIRST_ERR_*)" );
 
     /* Every fault is the observer's own. */
@@ -425,7 +381,6 @@ int emu_test_poll( uint32_t tick )
         return EMU_RUNNING;
     }
 
-    /* The last life has faulted and been restarted, and everyone kept going. */
     CHECK(
         EMU_RES[ R_D_FAULTS ] == OBSERVER_LIVES,
         "the observer did not fault once per life" );

@@ -1,22 +1,10 @@
 /**
  * @file test_stack_lazy.c
- * @brief A refused context does not leave a lazy FPU save to land on the
- *        stack the process is restarted on.
+ * @brief A refused context leaves no lazy FPU save pending.
  *
- * With the FPU in use, the hardware stacks s0-s15 and FPSCR into the exception
- * frame only at the next FPU instruction, at an address it fixed when the
- * exception began. A context switch that refuses the context never executes
- * the FPU instruction that would complete it, so it must cancel the pending
- * save; otherwise the first FPU instruction of whatever runs next writes 17
- * words at the frame address the refused process chose.
- *
- * application_aux fills the words where that save would land with a canary,
- * loads the FPU registers and points its stack pointer so that the frame is
- * in the results block, which every partition can access (the save is made
- * with whatever MPU region the next process runs under, so a frame in the
- * stack of the refused process could not be reached after a switch to
- * another partition) and outside its own stack. When the switch refuses it
- * and the processes after it use the FPU, the canary must be as it was left.
+ * The hardware saves s0-s15 later, at an address fixed when the exception
+ * began. If not cancelled, the next FPU instruction writes there.
+ * application_aux aims it at a canary outside its stack.
  */
 
 #include "fpu_test.h"
@@ -33,9 +21,7 @@ enum
 
 #define CANARY_WORDS ( 17U )
 
-/* The exception frame the hardware stacks lies at FRAME_AT; s0 is 32 bytes
- * into it. The stack pointer at the exception is above it by the frame's
- * size. */
+/* s0 is 32 bytes into the frame, and sp is one frame above it. */
 #define FRAME_WORD   ( 256U )
 #define FRAME_SP     ( ( uint32_t ) &EMU_RES[ FRAME_WORD ] + 104U )
 #define CANARY( i_ ) ( 0xC0FFEE00UL + ( i_ ) )
@@ -46,7 +32,7 @@ static void control_main( void * arg )
     for( ;; )
     {
         EMU_RES[ R_A ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -56,7 +42,7 @@ static void control_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ R_B ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -66,7 +52,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ R_C ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -92,8 +78,7 @@ static void application_aux( void * arg )
         fp_make_pattern( pattern, 1U, 0U );
         fp_load( pattern );
 
-        /* s0-s15 and FPSCR would be saved over the canary. Never returns;
-         * the slot end preempts it. */
+        /* Never returns. */
         __asm volatile( "mov sp, %[sp]\n\t"
                         "1: b 1b"
                         :
@@ -102,7 +87,7 @@ static void application_aux( void * arg )
 
     for( ;; )
     {
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 

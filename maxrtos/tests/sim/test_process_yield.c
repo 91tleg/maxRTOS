@@ -1,19 +1,13 @@
 /**
  * @file test_process_yield.c
- * @brief Cooperative yield through the SVC path.
- *
- * Verifies
- * - Yield hands the CPU to another READY process of the same
- *   partition, and equal-priority processes alternate.
- * - Yield never crosses a partition boundary: it does not give
- *   one partition's time to another.
- * - A lone process can yield indefinitely without stalling.
+ * @brief Yield alternates equal priority processes and never crosses a
+ *        partition.
  */
 
 #include "sim_system.h"
 #include "sim_test.h"
 
-#include "maxrtos/yield.h"
+#include "maxrtos/timing.h"
 
 #define TRACE_LENGTH ( 400U )
 
@@ -36,7 +30,7 @@ static void tracer_a( void * arg )
     {
         record( 'A' );
         s_count[ 0 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void tracer_b( void * arg )
@@ -46,7 +40,7 @@ static void tracer_b( void * arg )
     {
         record( 'B' );
         s_count[ 1 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void counter_c( void * arg )
@@ -55,7 +49,7 @@ static void counter_c( void * arg )
     for( ;; )
     {
         s_count[ 2 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void counter_d( void * arg )
@@ -64,7 +58,7 @@ static void counter_d( void * arg )
     for( ;; )
     {
         s_count[ 3 ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -80,14 +74,8 @@ static void reset( void )
     }
 }
 
-/*
- *
- * A yield always hands the CPU to the peer. The one thing that can make a
- * process record twice in a row is the tick landing between its record and
- * its `svc`: it is preempted, the peer runs and yields back, and the
- * original yield then fires. That needs a tick, so such repeats are
- * bounded by the number of ticks the partition received, and a process
- * never records more than twice consecutively. */
+/* A process records twice in a row only if a tick lands between its record
+ * and its yield. */
 static void test_equal_priority_processes_alternate( void )
 {
     sim_system_spec_t spec;
@@ -138,8 +126,7 @@ static void test_equal_priority_processes_alternate( void )
     SIM_EXPECT( longest_run <= 2U );
     SIM_EXPECT( repeats <= partition_0_ticks );
 
-    /* Neither process is starved: the counts differ only by the in-flight
-     * iteration of each. */
+    /* Counts differ only by the iteration in flight. */
     skew = ( s_count[ 0 ] > s_count[ 1 ] ) ? ( s_count[ 0 ] - s_count[ 1 ] )
                                            : ( s_count[ 1 ] - s_count[ 0 ] );
     SIM_EXPECT( skew <= 2U );
@@ -157,8 +144,7 @@ static void test_yield_does_not_move_time_between_partitions( void )
     sim_spec_two_partitions( &spec, counter_c, counter_d );
     sim_build( &spec );
 
-    /* Partition 0 yields constantly; with nothing else READY in its own
-     * partition it must keep the CPU for its whole slot. */
+    /* With no peer, partition 0 keeps its whole slot. */
     SIM_REQUIRE( sim_start( 160U ) );
 
     for( t = 0U; t < 160U; t++ )
@@ -187,9 +173,6 @@ static void test_lone_process_can_yield_indefinitely( void )
 
     SIM_REQUIRE( sim_start( 200U ) );
 
-    /* Each yield costs SIM_SVC_CYCLES; a partition running 5 of 8 ticks
-     * completes a predictable number of them. Both made progress and the
-     * system never halted. */
     SIM_EXPECT( s_count[ 2 ] > 1000U );
     SIM_EXPECT( s_count[ 3 ] > 500U );
     SIM_EXPECT( !sim_halted() );

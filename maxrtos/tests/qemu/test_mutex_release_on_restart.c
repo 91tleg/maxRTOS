@@ -1,11 +1,6 @@
 /**
  * @file test_mutex_release_on_restart.c
  * @brief A process restarted while holding a mutex releases it.
- *
- * control_aux takes the mutex and then faults. Health monitoring
- * restarts it; without the release, control_main would wait for the
- * mutex forever and the restarted control_aux would find it still
- * "owned" by itself. Both must keep making progress.
  */
 
 #include "harness.h"
@@ -38,7 +33,7 @@ static void control_main( void * arg )
             ( void ) maxrtos_mutex_unlock( MUTEX_ID );
         }
 
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
@@ -48,8 +43,7 @@ static void control_aux( void * arg )
 
     EMU_RES[ C_AUX_ENTRIES ]++;
 
-    /* After a restart the mutex must be free again, so this succeeds every
-     * time (a stale ownership would fail with INVALID_STATE or time out). */
+    /* Fails if the restart left the mutex owned. */
     if( maxrtos_mutex_lock( MUTEX_ID, EMU_TICKS( 50U ) ) != MAXRTOS_OK )
     {
         EMU_RES[ C_BAD_STATUS ]++;
@@ -68,7 +62,7 @@ static void application_main( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_MAIN ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 static void application_aux( void * arg )
@@ -77,7 +71,7 @@ static void application_aux( void * arg )
     for( ;; )
     {
         EMU_RES[ C_APPLICATION_AUX ]++;
-        maxrtos_yield();
+        ( void ) maxrtos_timed_wait( 0 );
     }
 }
 
