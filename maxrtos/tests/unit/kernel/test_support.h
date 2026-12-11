@@ -7,6 +7,7 @@
 #define MAXRTOS_TEST_SUPPORT_H
 
 #include <assert.h>
+#include <stddef.h>
 
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
@@ -54,6 +55,41 @@ static inline void test_run_as(
         pcb->state = MAXRTOS_PROCESS_STATE_RUNNING;
         table->current_id[ partition ] = id;
     }
+}
+
+/* Processes in a partition's ready queues. */
+static inline size_t queued_count( maxrtos_scheduler_context_t const * ctx )
+{
+    size_t count = 0U;
+
+    for( size_t priority = 0U; priority <= MAXRTOS_MAX_PRIORITY; priority++ )
+    {
+        count += ctx->queues[ priority ].count;
+    }
+
+    return count;
+}
+
+/* Processes blocked on an IPC operation of this kind. */
+static inline size_t blocked_on( maxrtos_ipc_operation_kind_t kind )
+{
+    size_t count = 0U;
+
+    for( maxrtos_process_id_t id = 0U;
+         id < ( maxrtos_process_id_t ) MAXRTOS_MAX_PROCESSES;
+         id++ )
+    {
+        maxrtos_process_control_block_t const * pcb = maxrtos_process_get( id );
+
+        if( ( pcb != NULL ) &&
+            ( pcb->state == MAXRTOS_PROCESS_STATE_BLOCKED ) &&
+            ( pcb->ipc_operation.kind == kind ) )
+        {
+            count++;
+        }
+    }
+
+    return count;
 }
 
 #endif /* MAXRTOS_TEST_SUPPORT_H */

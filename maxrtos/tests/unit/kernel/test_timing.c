@@ -14,6 +14,7 @@
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
+#include "test_support.h"
 
 #define STACK ( 128U )
 
@@ -485,7 +486,7 @@ static void test_restart_of_a_ready_process_keeps_it_queued_once( void )
     assert( maxrtos_process_set_timing( ready, 0U, 5U ) == MAXRTOS_OK );
 
     assert( maxrtos_hm_init( &hm ) == MAXRTOS_OK );
-    queued = maxrtos_scheduler_process_count( &s_table.scheduler_ctx[ 0 ] );
+    queued = queued_count( &s_table.scheduler_ctx[ 0 ] );
 
     assert(
         maxrtos_fault_recovery_handle(
@@ -507,9 +508,7 @@ static void test_restart_of_a_ready_process_keeps_it_queued_once( void )
     /* Still READY, still queued exactly once, and a new release began. */
     assert(
         maxrtos_process_get( ready )->state == MAXRTOS_PROCESS_STATE_READY );
-    assert(
-        maxrtos_scheduler_process_count( &s_table.scheduler_ctx[ 0 ] ) ==
-        queued );
+    assert( queued_count( &s_table.scheduler_ctx[ 0 ] ) == queued );
     assert( maxrtos_process_get( ready )->release_time == 3U );
     assert( maxrtos_process_get( ready )->deadline_time == 8U );
     assert(

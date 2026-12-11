@@ -162,17 +162,11 @@ static void test_write_replaces_and_read_leaves_the_message( void )
     maxrtos_process_id_t a;
     maxrtos_process_id_t b;
     maxrtos_process_id_t c;
-    maxrtos_sampling_port_status_t st;
     uint32_t v;
     uint32_t out;
 
     make_world( &a, &b, &c );
     id = make_port( 4U, P0, P1 );
-
-    assert(
-        maxrtos_kernel_sampling_port_get_status( id, a, &st ) == MAXRTOS_OK );
-    assert( st.message_size == 4U );
-    assert( st.has_message == false );
 
     out = 0xFFFFFFFFU;
     assert(
@@ -182,10 +176,6 @@ static void test_write_replaces_and_read_leaves_the_message( void )
 
     v = 0xDEADBEEFU;
     assert( maxrtos_kernel_sampling_port_write( id, &v, 4U, a ) == MAXRTOS_OK );
-    assert(
-        maxrtos_kernel_sampling_port_get_status( id, b, &st ) == MAXRTOS_OK );
-    assert( st.has_message == true );
-
     /* A read does not consume the message. */
     out = 0U;
     assert(
@@ -277,9 +267,6 @@ static void test_sizes_and_null_are_checked( void )
     assert(
         maxrtos_kernel_sampling_port_read( id, NULL, 4U, b ) ==
         MAXRTOS_ERR_INVALID_ARG );
-    assert(
-        maxrtos_kernel_sampling_port_get_status( id, a, NULL ) ==
-        MAXRTOS_ERR_INVALID_ARG );
 
     printf( "test_sizes_and_null_are_checked: PASS\n" );
 }
@@ -292,7 +279,6 @@ static void test_only_writers_write_and_only_readers_read( void )
     maxrtos_process_id_t a;
     maxrtos_process_id_t b;
     maxrtos_process_id_t c;
-    maxrtos_sampling_port_status_t st;
     uint32_t v;
     uint32_t out;
 
@@ -323,9 +309,6 @@ static void test_only_writers_write_and_only_readers_read( void )
     assert(
         maxrtos_kernel_sampling_port_read( id, &out, 4U, c ) ==
         MAXRTOS_ERR_INVALID_ID );
-    assert(
-        maxrtos_kernel_sampling_port_get_status( id, c, &st ) ==
-        MAXRTOS_ERR_INVALID_ID );
 
     out = 0U;
     assert(
@@ -350,7 +333,6 @@ static void test_unknown_ids_and_processes_are_refused( void )
     maxrtos_process_id_t b;
     maxrtos_process_id_t c;
     maxrtos_sampling_port_id_t id;
-    maxrtos_sampling_port_status_t st;
     uint32_t v;
 
     make_world( &a, &b, &c );
@@ -370,9 +352,6 @@ static void test_unknown_ids_and_processes_are_refused( void )
     assert(
         maxrtos_kernel_sampling_port_read(
             MAXRTOS_INVALID_SAMPLING_PORT_ID, &v, 4U, a ) ==
-        MAXRTOS_ERR_INVALID_ID );
-    assert(
-        maxrtos_kernel_sampling_port_get_status( 1U, a, &st ) ==
         MAXRTOS_ERR_INVALID_ID );
 
     /* No such process. */

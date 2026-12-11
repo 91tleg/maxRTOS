@@ -161,40 +161,6 @@ size_t maxrtos_kernel_queue_port_count(
     return count;
 }
 
-maxrtos_status_t maxrtos_kernel_queue_port_get_status(
-    maxrtos_queue_port_id_t id,
-    maxrtos_process_id_t current_id,
-    maxrtos_queue_port_status_t * out_status )
-{
-    maxrtos_status_t status;
-    maxrtos_queue_port_t const * port;
-
-    status = MAXRTOS_ERR_INVALID_ARG;
-
-    if( out_status != NULL )
-    {
-        port = maxrtos_queue_port_for_process( id, current_id, true, true );
-
-        if( port == NULL )
-        {
-            status = MAXRTOS_ERR_INVALID_ID;
-        }
-        else
-        {
-            out_status->message_size = port->fifo.message_size;
-            out_status->capacity = port->fifo.capacity;
-            out_status->nb_message = maxrtos_kernel_fifo_count( &port->fifo );
-            out_status->waiting_receivers =
-                maxrtos_waitlist_count( &port->waiting_receivers );
-            out_status->waiting_senders =
-                maxrtos_waitlist_count( &port->waiting_senders );
-            status = MAXRTOS_OK;
-        }
-    }
-
-    return status;
-}
-
 maxrtos_status_t maxrtos_kernel_queue_port_send(
     maxrtos_queue_port_id_t id,
     void const * message,

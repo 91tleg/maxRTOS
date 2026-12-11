@@ -260,12 +260,3 @@ maxrtos_status_t maxrtos_kernel_semaphore_get_status(
 
     return status;
 }
-
-uint32_t maxrtos_kernel_semaphore_count( maxrtos_semaphore_id_t id )
-{
-    maxrtos_semaphore_t const * semaphore;
-
-    semaphore = maxrtos_semaphore_get( id );
-
-    return ( semaphore != NULL ) ? semaphore->count : 0U;
-}

@@ -17,6 +17,7 @@
 
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/scheduler.h"
+#include "test_support.h"
 
 static uint8_t s_stacks[ MAXRTOS_MAX_PROCESSES ][ 64U ];
 static size_t s_next_stack = 0U;
@@ -61,8 +62,7 @@ static void reset_all( void )
 
 static void test_scheduler_init_rejects_null( void )
 {
-    assert( maxrtos_scheduler_init( NULL )
-            == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_scheduler_init( NULL ) == MAXRTOS_ERR_INVALID_ARG );
 
     printf( "test_scheduler_init_rejects_null: PASS\n" );
 }
@@ -76,13 +76,9 @@ static void test_single_process( void )
 
     id = make_ready_process( 0U, 10U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                id ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, id ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == id );
 
@@ -100,17 +96,11 @@ static void test_higher_priority_wins( void )
     low = make_ready_process( 0U, 20U );
     high = make_ready_process( 0U, 5U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                low ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, low ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                high ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, high ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == high );
 
@@ -128,17 +118,11 @@ static void test_fifo_tiebreak_same_priority( void )
     first = make_ready_process( 0U, 7U );
     second = make_ready_process( 0U, 7U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                first ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, first ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                second ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, second ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == first );
 
@@ -151,9 +135,7 @@ static void test_empty_queue( void )
 
     reset_all();
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_ERR_QUEUE_EMPTY );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_ERR_QUEUE_EMPTY );
 
     printf( "test_empty_queue: PASS\n" );
 }
@@ -169,23 +151,15 @@ static void test_late_higher_priority_preempts_decision( void )
     low = make_ready_process( 0U, 15U );
     high = make_ready_process( 0U, 2U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                low ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, low ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == low );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                high ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, high ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == high );
 
@@ -202,22 +176,16 @@ static void test_next_peeks_does_not_consume( void )
 
     id = make_ready_process( 0U, 4U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                id ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, id ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out_first ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out_first ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out_second ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out_second ) == MAXRTOS_OK );
 
     assert( out_first == id );
     assert( out_second == id );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 1U );
+    assert( queued_count( &s_ctx ) == 1U );
 
     printf( "test_next_peeks_does_not_consume: PASS\n" );
 }
@@ -233,25 +201,17 @@ static void test_remove_process_dequeues( void )
     first = make_ready_process( 0U, 9U );
     second = make_ready_process( 0U, 9U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                first ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, first ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                second ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, second ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 2U );
+    assert( queued_count( &s_ctx ) == 2U );
 
-    assert( maxrtos_scheduler_remove_process(
-                &s_ctx,
-                first ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_remove_process( &s_ctx, first ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 1U );
+    assert( queued_count( &s_ctx ) == 1U );
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &s_ctx, &out ) == MAXRTOS_OK );
 
     assert( out == second );
 
@@ -264,26 +224,13 @@ static void test_next_rejects_null_args( void )
 
     reset_all();
 
-    assert( maxrtos_scheduler_next(
-                &s_ctx,
-                NULL ) == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_scheduler_next( &s_ctx, NULL ) == MAXRTOS_ERR_INVALID_ARG );
 
-    assert( maxrtos_scheduler_next(
-                NULL,
-                &out ) == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_scheduler_next( NULL, &out ) == MAXRTOS_ERR_INVALID_ARG );
 
-    assert( maxrtos_scheduler_next(
-                NULL,
-                NULL ) == MAXRTOS_ERR_INVALID_ARG );
+    assert( maxrtos_scheduler_next( NULL, NULL ) == MAXRTOS_ERR_INVALID_ARG );
 
     printf( "test_next_rejects_null_args: PASS\n" );
-}
-
-static void test_process_count_null_ctx_is_zero( void )
-{
-    assert( maxrtos_scheduler_process_count( NULL ) == 0U );
-
-    printf( "test_process_count_null_ctx_is_zero: PASS\n" );
 }
 
 static void test_add_rejects_non_ready_process( void )
@@ -294,15 +241,15 @@ static void test_add_rejects_non_ready_process( void )
 
     id = make_ready_process( 0U, 5U );
 
-    assert( maxrtos_process_set_state(
-                id,
-                MAXRTOS_PROCESS_STATE_RUNNING ) == MAXRTOS_OK );
+    assert(
+        maxrtos_process_set_state( id, MAXRTOS_PROCESS_STATE_RUNNING ) ==
+        MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                id ) == MAXRTOS_ERR_INVALID_STATE );
+    assert(
+        maxrtos_scheduler_add_process( &s_ctx, id ) ==
+        MAXRTOS_ERR_INVALID_STATE );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx ) == 0U );
+    assert( queued_count( &s_ctx ) == 0U );
 
     printf( "test_add_rejects_non_ready_process: PASS\n" );
 }
@@ -315,17 +262,15 @@ static void test_remove_rejects_non_ready_process( void )
 
     id = make_ready_process( 0U, 5U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                id ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &s_ctx, id ) == MAXRTOS_OK );
 
-    assert( maxrtos_process_set_state(
-                id,
-                MAXRTOS_PROCESS_STATE_RUNNING ) == MAXRTOS_OK );
+    assert(
+        maxrtos_process_set_state( id, MAXRTOS_PROCESS_STATE_RUNNING ) ==
+        MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_remove_process(
-                &s_ctx,
-                id ) == MAXRTOS_ERR_INVALID_STATE );
+    assert(
+        maxrtos_scheduler_remove_process( &s_ctx, id ) ==
+        MAXRTOS_ERR_INVALID_STATE );
 
     printf( "test_remove_rejects_non_ready_process: PASS\n" );
 }
@@ -334,13 +279,13 @@ static void test_invalid_process_id( void )
 {
     reset_all();
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                MAXRTOS_INVALID_PROCESS_ID ) == MAXRTOS_ERR_INVALID_ID );
+    assert(
+        maxrtos_scheduler_add_process( &s_ctx, MAXRTOS_INVALID_PROCESS_ID ) ==
+        MAXRTOS_ERR_INVALID_ID );
 
-    assert( maxrtos_scheduler_remove_process(
-                &s_ctx,
-                MAXRTOS_INVALID_PROCESS_ID ) == MAXRTOS_ERR_INVALID_ID );
+    assert(
+        maxrtos_scheduler_remove_process(
+            &s_ctx, MAXRTOS_INVALID_PROCESS_ID ) == MAXRTOS_ERR_INVALID_ID );
 
     printf( "test_invalid_process_id: PASS\n" );
 }
@@ -353,25 +298,21 @@ static void test_queue_full( void )
 
     reset_all();
 
-    for( i = 0U;
-         i < MAXRTOS_MAX_READY_PER_PRIORITY;
-         i++ )
+    for( i = 0U; i < MAXRTOS_MAX_READY_PER_PRIORITY; i++ )
     {
         ids[ i ] = make_ready_process( 0U, 5U );
 
-        assert( maxrtos_scheduler_add_process(
-                    &s_ctx,
-                    ids[ i ] ) == MAXRTOS_OK );
+        assert(
+            maxrtos_scheduler_add_process( &s_ctx, ids[ i ] ) == MAXRTOS_OK );
     }
 
     extra = make_ready_process( 0U, 5U );
 
-    assert( maxrtos_scheduler_add_process(
-                &s_ctx,
-                extra ) == MAXRTOS_ERR_QUEUE_FULL );
+    assert(
+        maxrtos_scheduler_add_process( &s_ctx, extra ) ==
+        MAXRTOS_ERR_QUEUE_FULL );
 
-    assert( maxrtos_scheduler_process_count( &s_ctx )
-            == MAXRTOS_MAX_READY_PER_PRIORITY );
+    assert( queued_count( &s_ctx ) == MAXRTOS_MAX_READY_PER_PRIORITY );
 
     printf( "test_queue_full: PASS\n" );
 }
@@ -394,26 +335,18 @@ static void test_scheduler_contexts_are_independent( void )
     process_a = make_ready_process( 0U, 1U );
     process_b = make_ready_process( 1U, 1U );
 
-    assert( maxrtos_scheduler_add_process(
-                &ctx_a,
-                process_a ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &ctx_a, process_a ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_add_process(
-                &ctx_b,
-                process_b ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_add_process( &ctx_b, process_b ) == MAXRTOS_OK );
 
-    assert( maxrtos_scheduler_process_count( &ctx_a ) == 1U );
-    assert( maxrtos_scheduler_process_count( &ctx_b ) == 1U );
+    assert( queued_count( &ctx_a ) == 1U );
+    assert( queued_count( &ctx_b ) == 1U );
 
-    assert( maxrtos_scheduler_next(
-                &ctx_a,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &ctx_a, &out ) == MAXRTOS_OK );
 
     assert( out == process_a );
 
-    assert( maxrtos_scheduler_next(
-                &ctx_b,
-                &out ) == MAXRTOS_OK );
+    assert( maxrtos_scheduler_next( &ctx_b, &out ) == MAXRTOS_OK );
 
     assert( out == process_b );
 
@@ -431,7 +364,6 @@ int main( void )
     test_next_peeks_does_not_consume();
     test_remove_process_dequeues();
     test_next_rejects_null_args();
-    test_process_count_null_ctx_is_zero();
     test_add_rejects_non_ready_process();
     test_remove_rejects_non_ready_process();
     test_invalid_process_id();

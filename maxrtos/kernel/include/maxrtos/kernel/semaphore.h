@@ -59,9 +59,6 @@ maxrtos_status_t maxrtos_kernel_semaphore_signal(
     maxrtos_partition_table_t * table,
     maxrtos_process_id_t current_id );
 
-/** @brief The count, or 0 if id is invalid. For tests and diagnostics. */
-uint32_t maxrtos_kernel_semaphore_count( maxrtos_semaphore_id_t id );
-
 /**
  * @brief Read a semaphore's value, maximum and number of waiters.
  *
