@@ -15,7 +15,6 @@ add_library(maxrtos_kernel STATIC
     src/health_monitor.c
     src/tick.c
     src/timing.c
-    src/yield.c
     src/start_scheduler.c
     src/fifo.c
     src/waitlist.c

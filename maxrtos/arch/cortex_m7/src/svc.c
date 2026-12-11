@@ -18,7 +18,6 @@
 #include "maxrtos/arch/cortex_m7/port.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
-#include "maxrtos/kernel/yield.h"
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/queue_port.h"
 #include "maxrtos/kernel/sampling_port.h"
@@ -283,8 +282,9 @@ static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
 
     if( current_pcb != NULL )
     {
-        maxrtos_process_control_block_t * const next_pcb = maxrtos_kernel_yield(
-            maxrtos_arch_get_partition_table(), current_pcb );
+        maxrtos_process_control_block_t * const next_pcb =
+            maxrtos_partition_yield_current(
+                maxrtos_arch_get_partition_table(), current_pcb );
 
         if( next_pcb != NULL )
         {
