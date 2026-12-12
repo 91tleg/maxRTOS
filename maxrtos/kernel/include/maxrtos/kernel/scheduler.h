@@ -28,7 +28,7 @@ typedef struct
 } maxrtos_ready_queue_t;
 
 /** @brief The ready queues of one partition. Process storage is not owned. */
-typedef struct maxrtos_scheduler_context_s
+typedef struct
 {
     maxrtos_ready_queue_t queues[ MAXRTOS_MAX_PRIORITY + 1U ];
 

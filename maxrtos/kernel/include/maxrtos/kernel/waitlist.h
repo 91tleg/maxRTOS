@@ -30,7 +30,7 @@
  * object that requires a wait list. The list shall be initialized
  * with maxrtos_waitlist_init() before use.
  */
-typedef struct maxrtos_waitlist_s
+typedef struct
 {
     maxrtos_process_id_t items[ MAXRTOS_WAITLIST_MAX ];
     size_t count;
