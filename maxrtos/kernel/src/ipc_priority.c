@@ -52,10 +52,7 @@ maxrtos_status_t maxrtos_ipc_take_best_waiter_op(
 
         if( best_id != MAXRTOS_INVALID_PROCESS_ID )
         {
-            /* Leaves the wait list and clears the process's blocked
-             * state. (Despite its name this is the generic
-             * remove-one-waiter step, not specific to timeouts.) */
-            status = maxrtos_ipc_timeout_current( waitlist, best_id, out_op );
+            status = maxrtos_ipc_take_waiter( waitlist, best_id, out_op );
 
             if( status == MAXRTOS_OK )
             {
