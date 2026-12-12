@@ -11,6 +11,7 @@
 #include <stddef.h>
 
 #include "maxrtos/types.h"
+#include "maxrtos/kernel/bits.h"
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 
@@ -64,21 +65,7 @@ static uint32_t s_active_partition_id = MAXRTOS_INVALID_PARTITION_ID;
 /* SIZE = log2(size_bytes) - 1, for a power of two of at least 32. */
 static uint32_t maxrtos_mpu_encode_size_field( uint32_t size_bytes )
 {
-    uint32_t size_field;
-    uint32_t size_bytes_copy;
-
-    size_field = 0U;
-    size_bytes_copy = size_bytes;
-
-    while( size_bytes_copy != 1U )
-    {
-        size_bytes_copy >>= 1U;
-        size_field++;
-    }
-
-    size_field -= 1U;
-
-    return size_field;
+    return maxrtos_kernel_lowest_set_bit( size_bytes ) - 1U;
 }
 
 static bool maxrtos_mpu_is_device( uint32_t address )
