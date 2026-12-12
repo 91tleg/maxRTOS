@@ -81,7 +81,7 @@ maxrtos_status_t maxrtos_kernel_dispatch(
                 /* Peek the best READY process; priority 0 is the highest,
                  * so the lowest set bit wins. */
                 next_priority =
-                    maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
+                    maxrtos_kernel_lowest_set_bit( ctx->ready_mask );
                 next_id = maxrtos_scheduler_head( ctx, next_priority );
 
                 next_pcb = maxrtos_process_get( next_id );

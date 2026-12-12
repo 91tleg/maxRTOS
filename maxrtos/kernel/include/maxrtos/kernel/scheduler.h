@@ -17,6 +17,7 @@
 #include "maxrtos/status.h"
 #include "maxrtos/config.h"
 #include "maxrtos/types.h"
+#include "maxrtos/kernel/bits.h"
 #include "maxrtos/kernel/waitlist.h"
 
 /** @brief The READY processes of one priority, oldest first. */
@@ -81,22 +82,6 @@ maxrtos_status_t maxrtos_scheduler_remove_process(
 _Static_assert(
     MAXRTOS_MAX_PRIORITY < 32U,
     "the ready mask holds one bit per priority in 32 bits" );
-
-/* Index of the lowest set bit of a non-zero mask, by de Bruijn
- * multiplication: the product's top five bits identify the isolated bit. */
-static inline uint32_t maxrtos_scheduler_lowest_set_bit( uint32_t mask )
-{
-    static const uint8_t s_bit_index[ 32 ] = {
-        0U,  1U,  28U, 2U,  29U, 14U, 24U, 3U,  30U, 22U, 20U,
-        15U, 25U, 17U, 4U,  8U,  31U, 27U, 13U, 23U, 21U, 19U,
-        16U, 7U,  26U, 12U, 18U, 6U,  11U, 5U,  10U, 9U };
-
-    uint32_t isolated;
-
-    isolated = mask & ( ~mask + 1U );
-
-    return s_bit_index[ ( isolated * UINT32_C( 0x077CB531 ) ) >> 27U ];
-}
 
 static inline size_t maxrtos_scheduler_queue_tail(
     maxrtos_ready_queue_t const * queue )
@@ -170,7 +155,7 @@ static inline maxrtos_status_t maxrtos_scheduler_next(
             /* Priority 0 is the highest, so the lowest set bit wins. */
             uint32_t priority;
 
-            priority = maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
+            priority = maxrtos_kernel_lowest_set_bit( ctx->ready_mask );
 
             *out_id = maxrtos_scheduler_head( ctx, priority );
 
@@ -222,7 +207,7 @@ static inline maxrtos_status_t maxrtos_scheduler_take_next(
         {
             uint32_t priority;
 
-            priority = maxrtos_scheduler_lowest_set_bit( ctx->ready_mask );
+            priority = maxrtos_kernel_lowest_set_bit( ctx->ready_mask );
 
             *out_id = maxrtos_scheduler_head( ctx, priority );
             maxrtos_scheduler_pop( ctx, priority );
