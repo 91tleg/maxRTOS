@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "maxrtos/config.h"
+#include "maxrtos/kernel/bits.h"
 #include "maxrtos/kernel/ipc_block.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/process.h"
@@ -398,12 +399,10 @@ bool maxrtos_kernel_take_deadline_miss( maxrtos_process_id_t * out_id )
 
     if( ( out_id != NULL ) && ( s_pending_misses != 0U ) )
     {
-        maxrtos_process_id_t id = 0U;
+        maxrtos_process_id_t id;
 
-        while( ( s_pending_misses & ( UINT32_C( 1 ) << id ) ) == 0U )
-        {
-            id++;
-        }
+        id = ( maxrtos_process_id_t ) maxrtos_kernel_lowest_set_bit(
+            s_pending_misses );
 
         s_pending_misses &= ~( UINT32_C( 1 ) << id );
         *out_id = id;
