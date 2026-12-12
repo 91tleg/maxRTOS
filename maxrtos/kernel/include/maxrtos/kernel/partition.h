@@ -21,7 +21,7 @@
  * current_id is MAXRTOS_INVALID_PROCESS_ID when the partition has no running
  * process. A halted partition is never dispatched.
  */
-typedef struct maxrtos_partition_table_s
+typedef struct
 {
     maxrtos_scheduler_context_t scheduler_ctx[ MAXRTOS_MAX_PARTITIONS ];
     maxrtos_process_id_t current_id[ MAXRTOS_MAX_PARTITIONS ];

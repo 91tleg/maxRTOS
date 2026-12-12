@@ -33,7 +33,7 @@ typedef void ( *maxrtos_process_entry_t )( void * arg );
  * The context switch reaches stack_pointer, stack_base and stack_size at
  * offsets 0, 4 and 8: keep them first.
  */
-typedef struct process_control_block_s
+typedef struct
 {
     void * stack_pointer;
     uint8_t * stack_base;

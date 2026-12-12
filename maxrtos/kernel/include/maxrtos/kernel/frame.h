@@ -56,7 +56,7 @@ typedef struct
  *
  * The schedule contains no runtime execution state.
  */
-typedef struct maxrtos_frame_schedule_s
+typedef struct
 {
     maxrtos_frame_slot_t slots[ MAXRTOS_MAX_FRAME_SLOTS ];
     size_t slot_count;

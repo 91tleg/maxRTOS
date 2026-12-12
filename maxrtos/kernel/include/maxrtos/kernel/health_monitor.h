@@ -39,7 +39,7 @@ typedef enum
 } maxrtos_hm_action_t;
 
 /** @brief policy[p][f] is the action for fault f in partition p. */
-typedef struct maxrtos_health_monitor_s
+typedef struct
 {
     maxrtos_hm_action_t policy[ MAXRTOS_MAX_PARTITIONS ][ MAXRTOS_FAULT_COUNT ];
 } maxrtos_health_monitor_t;
