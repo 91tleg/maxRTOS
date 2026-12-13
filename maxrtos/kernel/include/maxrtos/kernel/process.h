@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "maxrtos/process.h"
 #include "maxrtos/status.h"
 #include "maxrtos/types.h"
 #include "maxrtos/kernel/ipc_operation.h"
@@ -24,8 +25,6 @@ typedef enum
     MAXRTOS_PROCESS_STATE_BLOCKED,
     MAXRTOS_PROCESS_STATE_SUSPENDED
 } maxrtos_process_state_t;
-
-typedef void ( *maxrtos_process_entry_t )( void * arg );
 
 /**
  * @brief Process control block.
@@ -90,21 +89,6 @@ typedef struct
 
 /** @brief Free every slot. Call before any other process function. */
 void maxrtos_process_pool_init( void );
-
-/**
- * @brief Create a READY process. It is not yet in a ready queue.
- *
- * The caller owns the stack. Priority 0 is highest. The process runs with its
- * partition's privilege level.
- */
-maxrtos_status_t maxrtos_process_create(
-    uint8_t * stack_base,
-    size_t stack_size,
-    maxrtos_partition_id_t partition_id,
-    uint8_t priority,
-    maxrtos_process_entry_t entry,
-    void * entry_arg,
-    maxrtos_process_id_t * out_id );
 
 /** @brief The process's control block, or NULL if id is not allocated. */
 maxrtos_process_control_block_t * maxrtos_process_get(
