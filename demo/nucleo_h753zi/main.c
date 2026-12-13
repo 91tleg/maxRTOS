@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include "generated/maxrtos_config.h"
+#include "maxrtos/process.h"
 #include "maxrtos/scheduler.h"
 #include "maxrtos/timing.h"
 #include "maxrtos/queue_port.h"
