@@ -227,8 +227,8 @@ def test_health_monitor_rejects_ignore(where):
 
 def test_health_monitor_rejects_unknown_fault_and_action():
     raw = _base()
-    raw["health_monitor"] = {"default": {"unexpected_return": "restart_process"}}
-    with pytest.raises(ConfigError, match="not raised"):
+    raw["health_monitor"] = {"default": {"stack_overflow": "restart_process"}}
+    with pytest.raises(ConfigError, match="unknown fault"):
         load_config(raw)
     raw["health_monitor"] = {"default": {"memory_access": "explode"}}
     with pytest.raises(ConfigError, match="action must be one of"):
