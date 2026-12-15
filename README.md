@@ -65,5 +65,4 @@ These run on your computer. There are also tests for
 
 ## Performance
 
-A yield between two processes takes 348 cycles on average (0.73 µs at 480 MHz).
 See the [full results](maxrtos/tests/target/bench/RESULTS.md).
