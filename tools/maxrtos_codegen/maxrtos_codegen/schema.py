@@ -332,11 +332,8 @@ def _parse_health_policy(raw: object, ctx: str) -> dict[str, str]:
     policy: dict[str, str] = {}
     for fault, action in raw.items():
         if fault not in HM_FAULTS:
-            hint = ""
-            if fault == "unexpected_return":
-                hint = " (this fault class is not raised by the architecture layer yet)"
             raise ConfigError(
-                f"{ctx}.{fault}: unknown fault; expected one of {sorted(HM_FAULTS)}{hint}"
+                f"{ctx}.{fault}: unknown fault; expected one of {sorted(HM_FAULTS)}"
             )
         if action == "ignore":
             raise ConfigError(
