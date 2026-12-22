@@ -66,4 +66,27 @@
 #define MAXRTOS_PORT_MPU_REG_WRITE( reg_, value_ ) ( ( reg_ ) = ( value_ ) )
 #endif
 
+/* NVIC and exception priorities. The default is direct register access. */
+#ifndef MAXRTOS_PORT_NVIC_ENABLE
+#define MAXRTOS_PORT_NVIC_ENABLE( irq_ )                                       \
+    ( ( ( volatile uint32_t * ) 0xE000E100UL )[ ( irq_ ) / 32U ] =             \
+          ( UINT32_C( 1 ) << ( ( irq_ ) % 32U ) ) )
+#define MAXRTOS_PORT_NVIC_DISABLE( irq_ )                                      \
+    ( ( ( volatile uint32_t * ) 0xE000E180UL )[ ( irq_ ) / 32U ] =             \
+          ( UINT32_C( 1 ) << ( ( irq_ ) % 32U ) ) )
+#define MAXRTOS_PORT_NVIC_SET_PRIORITY( irq_, priority_ )                      \
+    ( ( ( volatile uint8_t * ) 0xE000E400UL )[ ( irq_ ) ] = ( priority_ ) )
+/* SHPR3 bits 31:24. */
+#define MAXRTOS_PORT_SYSTICK_SET_PRIORITY( priority_ )                         \
+    ( *( volatile uint8_t * ) 0xE000ED23UL = ( priority_ ) )
+/** Number of the interrupt being handled. */
+#define MAXRTOS_PORT_ACTIVE_IRQ( out_ )                                        \
+    do                                                                         \
+    {                                                                          \
+        uint32_t ipsr_;                                                        \
+        __asm volatile( "mrs %0, ipsr" : "=r"( ipsr_ ) );                      \
+        ( out_ ) = ( ipsr_ & 0x1FFU ) - 16U;                                   \
+    } while( 0 )
+#endif
+
 #endif /* MAXRTOS_ARCH_CORTEX_M7_PORT_H */

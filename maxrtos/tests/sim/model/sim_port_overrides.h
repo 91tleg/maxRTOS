@@ -32,4 +32,11 @@ void * sim_uaddr_to_ptr( uint32_t address );
 #define MAXRTOS_PORT_MPU_REG_WRITE( reg_, value_ )                             \
     sim_mpu_write( ( reg_ ), ( uint32_t ) ( value_ ) )
 
+/* The model has no interrupt controller. */
+#define MAXRTOS_PORT_NVIC_ENABLE( irq_ )                  ( ( void ) ( irq_ ) )
+#define MAXRTOS_PORT_NVIC_DISABLE( irq_ )                 ( ( void ) ( irq_ ) )
+#define MAXRTOS_PORT_NVIC_SET_PRIORITY( irq_, priority_ ) ( ( void ) ( irq_ ) )
+#define MAXRTOS_PORT_SYSTICK_SET_PRIORITY( priority_ )    ( ( void ) 0 )
+#define MAXRTOS_PORT_ACTIVE_IRQ( out_ )                   ( ( out_ ) = 0U )
+
 #endif /* MAXRTOS_SIM_PORT_OVERRIDES_H */

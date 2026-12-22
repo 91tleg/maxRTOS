@@ -74,3 +74,7 @@ add_test(NAME kernel_start_waitlist_tests COMMAND maxrtos_kernel_test_waitlist)
 add_executable(maxrtos_kernel_test_timing test_timing.c)
 target_link_libraries(maxrtos_kernel_test_timing PRIVATE maxrtos_kernel)
 add_test(NAME kernel_timing_tests COMMAND maxrtos_kernel_test_timing)
+
+add_executable(maxrtos_kernel_test_irq test_irq.c)
+target_link_libraries(maxrtos_kernel_test_irq PRIVATE maxrtos_kernel)
+add_test(NAME kernel_irq_tests COMMAND maxrtos_kernel_test_irq)

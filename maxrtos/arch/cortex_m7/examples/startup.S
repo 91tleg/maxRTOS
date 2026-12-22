@@ -8,7 +8,8 @@
  *
  * Contract with maxRTOS:
  *   - The vector table must point SVC, PendSV, SysTick, HardFault,
- *     MemManage, BusFault and UsageFault at the arch handlers of the same name.
+ *     MemManage, BusFault and UsageFault at the arch handlers of the same name,
+ *     and each IRQ that module.json gives a partition at MaxRTOS_IRQ_Handler.
  *   - __StackTop, __isr_vector_start, _sbss/_ebss and
  *     _sidata/_sdata/_edata come from the generated link.ld.
  */
@@ -29,6 +30,7 @@
     .extern SVC_Handler
     .extern PendSV_Handler
     .extern SysTick_Handler
+    .extern MaxRTOS_IRQ_Handler
 
     .section .isr_vector, "a", %progbits
     .align 2
@@ -48,6 +50,11 @@
     .word 0                    /* Reserved */
     .word PendSV_Handler
     .word SysTick_Handler
+    /* External interrupts, one entry per IRQ number. Every line a partition
+     * owns must point here; replace the entries of your own handlers. */
+    .rept 150
+    .word MaxRTOS_IRQ_Handler
+    .endr
 
     .section .text.Reset_Handler
     .type Reset_Handler, %function

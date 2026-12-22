@@ -20,6 +20,7 @@ typedef enum
     MAXRTOS_IPC_OP_SEMAPHORE_WAIT,
     MAXRTOS_IPC_OP_BUFFER_SEND,
     MAXRTOS_IPC_OP_BUFFER_RECEIVE,
+    MAXRTOS_IPC_OP_IRQ_WAIT,
 } maxrtos_ipc_operation_kind_t;
 
 typedef struct

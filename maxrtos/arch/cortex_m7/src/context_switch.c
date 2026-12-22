@@ -34,8 +34,9 @@
 /* FPSCR of a new context. */
 #define MAXRTOS_FPU_FPDSCR ( *( volatile uint32_t * ) 0xE000EF3CUL )
 
-/* PendSV and SysTick take the lowest priority, so a context switch never
- * preempts an interrupt handler. */
+/* PendSV takes the lowest priority, so a context switch never preempts an
+ * interrupt handler. SysTick does too, unless partitions own interrupts (see
+ * irq.c). */
 #define MAXRTOS_SHPR3_PENDSV_LOWEST ( UINT32_C( 0xFF ) << 16U )
 
 #define MAXRTOS_SHPR3_SYSTICK_LOWEST ( UINT32_C( 0xFF ) << 24U )

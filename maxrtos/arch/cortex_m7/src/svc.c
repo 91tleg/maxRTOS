@@ -14,6 +14,7 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
+#include "maxrtos/arch/cortex_m7/irq.h"
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 #include "maxrtos/kernel/partition.h"
@@ -23,6 +24,7 @@
 #include "maxrtos/kernel/sampling_port.h"
 #include "maxrtos/kernel/semaphore.h"
 #include "maxrtos/kernel/buffer.h"
+#include "maxrtos/kernel/irq.h"
 #include "maxrtos/kernel/tick.h"
 #include "maxrtos/kernel/timing.h"
 
@@ -100,6 +102,9 @@ MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_write(
     uint32_t * stacked_args );
 
 MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_read(
+    uint32_t * stacked_args );
+
+MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_irq_wait(
     uint32_t * stacked_args );
 
 MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_preempt_check( void );
@@ -243,6 +248,12 @@ void maxrtos_arch_svc_dispatch(
         case MAXRTOS_SVC_SAMPLING_READ:
         {
             maxrtos_arch_svc_sampling_read( stacked_args );
+            break;
+        }
+
+        case MAXRTOS_SVC_IRQ_WAIT:
+        {
+            maxrtos_arch_svc_irq_wait( stacked_args );
             break;
         }
 
@@ -681,6 +692,37 @@ static void maxrtos_arch_svc_semaphore_wait( uint32_t * stacked_args )
     }
 
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
+}
+
+static void maxrtos_arch_svc_irq_wait( uint32_t * stacked_args )
+{
+    maxrtos_process_control_block_t const * current_pcb;
+    maxrtos_partition_table_t * partition_table;
+    maxrtos_process_id_t next_id;
+    maxrtos_status_t status;
+
+    current_pcb = maxrtos_arch_get_current_pcb();
+    partition_table = maxrtos_arch_get_partition_table();
+    next_id = MAXRTOS_INVALID_PROCESS_ID;
+
+    if( ( current_pcb == NULL ) || ( partition_table == NULL ) )
+    {
+        status = MAXRTOS_ERR_INVALID_STATE;
+    }
+    else
+    {
+        status = maxrtos_kernel_irq_wait(
+            ( maxrtos_irq_t ) stacked_args[ 0 ],
+            maxrtos_arch_svc_time_arg( stacked_args[ 1 ], stacked_args[ 2 ] ),
+            partition_table,
+            current_pcb->id,
+            &next_id );
+    }
+
+    maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
+
+    /* The wait may have armed the line. */
+    maxrtos_arch_irq_sync();
 }
 
 static void maxrtos_arch_svc_semaphore_signal( uint32_t * stacked_args )

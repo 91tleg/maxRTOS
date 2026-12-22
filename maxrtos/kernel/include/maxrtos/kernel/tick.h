@@ -41,6 +41,12 @@ void maxrtos_kernel_tick_period_set( uint32_t period_ns );
 /** @brief The tick period in nanoseconds, or 0 if it is not set. */
 uint32_t maxrtos_kernel_tick_period( void );
 
+/**
+ * @brief The partition that owns the current slot, or
+ *        MAXRTOS_INVALID_PARTITION_ID before the first dispatch.
+ */
+maxrtos_partition_id_t maxrtos_kernel_slot_partition( void );
+
 /** @brief Nanoseconds since the scheduler started. */
 maxrtos_time_t maxrtos_kernel_time_now( void );
 
