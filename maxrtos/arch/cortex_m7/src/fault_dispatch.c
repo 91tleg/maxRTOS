@@ -8,6 +8,7 @@
 
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
+#include "maxrtos/arch/cortex_m7/irq.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 #include "maxrtos/kernel/fault_recovery.h"
@@ -62,6 +63,9 @@ void maxrtos_arch_handle_process_fault(
     {
         maxrtos_arch_fatal();
     }
+
+    /* Recovery may have disarmed lines. */
+    maxrtos_arch_irq_sync();
 
     switch( action )
     {

@@ -12,6 +12,7 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
+#include "maxrtos/arch/cortex_m7/irq.h"
 #include "maxrtos/kernel/timing.h"
 
 static maxrtos_frame_schedule_t const * s_frame_schedule = NULL;
@@ -58,12 +59,15 @@ void maxrtos_arch_systick( void )
         tick_status = maxrtos_kernel_on_tick(
             s_frame_schedule, s_partition_table, &next_id );
 
+        /* The slot may have passed to another partition. */
+        maxrtos_arch_irq_sync();
+
         if( ( tick_status == MAXRTOS_ERR_PARTITION_HALTED ) ||
             ( tick_status == MAXRTOS_ERR_QUEUE_EMPTY ) )
         {
             /* Idle, so the previous partition's process does not run in
              * this slot. */
-            if( maxrtos_arch_get_current_pcb() != maxrtos_arch_idle_pcb() )
+            if( maxrtos_arch_get_next_pcb() != maxrtos_arch_idle_pcb() )
             {
                 maxrtos_arch_set_next_pcb( maxrtos_arch_idle_pcb() );
                 maxrtos_arch_request_context_switch();
@@ -72,12 +76,13 @@ void maxrtos_arch_systick( void )
         else if( tick_status == MAXRTOS_OK )
         {
             maxrtos_process_control_block_t * next_pcb;
-            maxrtos_process_control_block_t const * current_pcb;
 
             next_pcb = maxrtos_process_get( next_id );
-            current_pcb = maxrtos_arch_get_current_pcb();
 
-            if( ( next_pcb != NULL ) && ( next_pcb != current_pcb ) )
+            /* Against the next process, not the current one: an interrupt
+             * may have requested a switch that has not happened yet. */
+            if( ( next_pcb != NULL ) &&
+                ( next_pcb != maxrtos_arch_get_next_pcb() ) )
             {
                 maxrtos_arch_set_next_pcb( next_pcb );
                 maxrtos_arch_request_context_switch();

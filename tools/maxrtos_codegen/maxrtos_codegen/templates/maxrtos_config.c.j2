@@ -16,6 +16,9 @@
 #include "maxrtos/arch/cortex_m7/mpu_hw.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/kernel/health_monitor.h"
+{% if partitions|selectattr("interrupts")|list %}
+#include "maxrtos/kernel/irq.h"
+{% endif %}
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/queue_port.h"
 #include "maxrtos/kernel/sampling_port.h"
@@ -83,6 +86,16 @@ void maxrtos_config_init( void )
     maxrtos_sampling_port_pool_init();
     MAXRTOS_CONFIG_CHECK( maxrtos_partition_table_init( &s_partition_table ) );
     maxrtos_arch_set_partition_table( &s_partition_table );
+{% if partitions|selectattr("interrupts")|list %}
+
+    maxrtos_irq_pool_init();
+{% for p in partitions %}
+{% for irq in p.interrupts %}
+    MAXRTOS_CONFIG_CHECK(
+        maxrtos_irq_register( {{ irq }}U, PARTITION_ID_{{ p.name }} ) );
+{% endfor %}
+{% endfor %}
+{% endif %}
 
     /* Without the fault handlers, an MPU violation escalates to HardFault. */
     MAXRTOS_CONFIG_CHECK( maxrtos_hm_init( &s_health_monitor ) );

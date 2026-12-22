@@ -104,6 +104,8 @@ class Partition:
     health: dict[str, str] = field(default_factory=dict)
     # Bytes reserved for globals; 0 = none.
     data_size: int = 0
+    # NVIC numbers of the interrupt lines this partition owns.
+    interrupts: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -153,6 +155,10 @@ MAX_FRAME_SLOTS = 16
 MAX_MUTEXES = 8
 MAX_SEMAPHORES = 8
 MAX_BUFFERS = 8
+MAX_IRQ_LINES = 16
+
+# ARMv7-M has at most 240 external interrupts.
+IRQ_NUMBER_LIMIT = 240
 
 # "limits" keys for objects created at run time, which the model cannot count.
 _RUNTIME_OBJECT_LIMITS = {
@@ -245,6 +251,7 @@ class Limits:
     max_buffers: int | None = None
     max_queue_ports: int | None = None
     max_sampling_ports: int | None = None
+    max_irq_lines: int | None = None
 
 
 @dataclass
@@ -321,6 +328,7 @@ def _parse_limits(raw: object, partitions: list["Partition"],
         max_processes_per_partition=per_partition,
         max_queue_ports=queue_ports or None,
         max_sampling_ports=sampling_ports or None,
+        max_irq_lines=sum(len(p.interrupts) for p in partitions) or None,
         **runtime,
     )
 
@@ -346,6 +354,27 @@ def _parse_health_policy(raw: object, ctx: str) -> dict[str, str]:
             )
         policy[fault] = action
     return policy
+
+
+def _parse_interrupts(raw: object, ctx: str, partition: str,
+                      owners: dict[int, str]) -> list[int]:
+    """partitions[].interrupts, recording each line in owners."""
+    if not isinstance(raw, list):
+        raise ConfigError(f"{ctx}.interrupts must be a list of IRQ numbers")
+    for irq in raw:
+        if (isinstance(irq, bool) or not isinstance(irq, int)
+                or not 0 <= irq < IRQ_NUMBER_LIMIT):
+            raise ConfigError(
+                f"{ctx}.interrupts: an IRQ number must be an integer in "
+                f"[0, {IRQ_NUMBER_LIMIT - 1}], got {irq!r}"
+            )
+        if irq in owners:
+            raise ConfigError(
+                f"{ctx}.interrupts: IRQ {irq} is already owned by partition "
+                f"{owners[irq]!r}"
+            )
+        owners[irq] = partition
+    return list(raw)
 
 
 def select_kernel_region(memory: dict, stack_region_names: set[str]) -> str | None:
@@ -438,6 +467,7 @@ def load_config(raw: dict) -> RtosConfig:
     seen_process_names: set[str] = set()
     seen_stack_sections: set[str] = set()
     partitions: list[Partition] = []
+    irq_owners: dict[int, str] = {}
     for i, p in enumerate(partitions_raw):
         ctx = f"partitions[{i}]"
         for req in ("id", "name", "mpu", "processes"):
@@ -577,6 +607,8 @@ def load_config(raw: dict) -> RtosConfig:
 
         domain_size, domain_align, offsets = _pack_domain(processes, data_size)
 
+        interrupts = _parse_interrupts(p.get("interrupts", []), ctx, name, irq_owners)
+
         partitions.append(
             Partition(
                 id=pid,
@@ -591,7 +623,14 @@ def load_config(raw: dict) -> RtosConfig:
                 stack_offsets=offsets,
                 health=health,
                 data_size=data_size,
+                interrupts=interrupts,
             )
+        )
+
+    if len(irq_owners) > MAX_IRQ_LINES:
+        raise ConfigError(
+            f"{len(irq_owners)} interrupts declared but MAXRTOS_MAX_IRQ_LINES is "
+            f"{MAX_IRQ_LINES}"
         )
 
     total_processes = sum(len(p.processes) for p in partitions)

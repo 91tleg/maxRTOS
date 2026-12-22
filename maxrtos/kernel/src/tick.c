@@ -20,6 +20,8 @@ static uint32_t s_tick_period_ns = 0U;
 /* Position in the major frame. Avoids a 64-bit modulo every tick. */
 static maxrtos_tick_t s_frame_tick = 0U;
 
+static maxrtos_partition_id_t s_slot_partition = MAXRTOS_INVALID_PARTITION_ID;
+
 static maxrtos_status_t take_frame_position(
     maxrtos_frame_schedule_t const * sched,
     maxrtos_partition_id_t * out_partition_id )
@@ -50,6 +52,7 @@ maxrtos_status_t maxrtos_kernel_dispatch_slot(
 
     if( status == MAXRTOS_OK )
     {
+        s_slot_partition = partition_id;
         status = maxrtos_partition_dispatch( table, partition_id, out_next_id );
     }
 
@@ -123,6 +126,11 @@ uint32_t maxrtos_kernel_tick_period( void )
     return s_tick_period_ns;
 }
 
+maxrtos_partition_id_t maxrtos_kernel_slot_partition( void )
+{
+    return s_slot_partition;
+}
+
 maxrtos_time_t maxrtos_kernel_time_now( void )
 {
     return s_now;
@@ -138,6 +146,7 @@ void maxrtos_kernel_time_set( maxrtos_time_t now )
 {
     s_now = now;
     s_frame_tick = 0U;
+    s_slot_partition = MAXRTOS_INVALID_PARTITION_ID;
 
     /* The due time belongs to the old clock. */
     maxrtos_kernel_timing_note_due( 0 );

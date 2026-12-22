@@ -52,6 +52,9 @@ typedef uint32_t maxrtos_semaphore_id_t;
  * maxrtos_buffer_create(). */
 typedef uint32_t maxrtos_buffer_id_t;
 
+/** An external interrupt (NVIC) number. */
+typedef uint32_t maxrtos_irq_t;
+
 /* Sentinel buffer ID indicating that no buffer is selected. */
 #define MAXRTOS_INVALID_BUFFER_ID ( ( maxrtos_buffer_id_t ) UINT32_MAX )
 

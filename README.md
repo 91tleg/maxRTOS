@@ -13,6 +13,24 @@ one JSON file, and a generator turns it into C and a linker script.
   semaphores and buffers within one.
 - **Health monitor:** a fault restarts the process or halts its partition.
 
+## Interrupts
+
+A partition can own interrupt lines (`interrupts` in the JSON). Its processes
+call `maxrtos_irq_wait()` to enable a line and block until it fires. No
+application code runs in an interrupt handler.
+
+- A line is enabled only in its owner's slots. An interrupt that arrives at
+  another time waits for the next one, and repeats count as one.
+- It is disabled when it fires, until the next wait. Serve the device and clear
+  its interrupt flag before waiting again.
+- A woken process of higher priority preempts at once.
+- The vector table must point each owned line at `MaxRTOS_IRQ_Handler`, as the
+  [startup file](maxrtos/arch/cortex_m7/examples/startup.S) does.
+- The driver needs access to its device: add an MPU region for it. Regions are
+  shared by all partitions, so this does not keep others away from the device.
+
+Handlers of your own on other lines are not confined to any slot.
+
 ## Build the demo
 
 For the NUCLEO-H753ZI. Needs `arm-none-eabi-gcc`, CMake, Ninja and OpenOCD.

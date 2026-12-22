@@ -20,6 +20,7 @@ set(SIM_ARCH_SOURCES
     ${MAXRTOS_ARCH_DIR}/src/mpu.c
     ${MAXRTOS_ARCH_DIR}/src/mpu_hw.c
     ${MAXRTOS_ARCH_DIR}/src/fault_dispatch.c
+    ${MAXRTOS_ARCH_DIR}/src/irq.c
 )
 
 add_library(maxrtos_sim_target STATIC

@@ -37,6 +37,7 @@ typedef enum
     MAXRTOS_SVC_TIME_GET,
     MAXRTOS_SVC_SAMPLING_WRITE,
     MAXRTOS_SVC_SAMPLING_READ,
+    MAXRTOS_SVC_IRQ_WAIT,
 
     MAXRTOS_SVC_COUNT
 } maxrtos_svc_number_t;

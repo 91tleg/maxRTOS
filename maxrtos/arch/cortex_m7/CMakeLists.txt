@@ -17,6 +17,8 @@ add_library(maxrtos_arch_cortex_m7 STATIC
     src/mutex.c
     src/semaphore.c
     src/buffer.c
+    src/irq.c
+    src/irq_api.c
 )
 
 target_include_directories(maxrtos_arch_cortex_m7

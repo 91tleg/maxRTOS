@@ -72,6 +72,9 @@ See `examples/example_module.json`. Sizes accept `"512"`, `"512B"`, `"128K"`,
   initial values) and is kept across a process restart. The link fails if
   `data_size` is exceeded.
 
+- `interrupts`: NVIC numbers (0 to 239) of the interrupt lines the partition
+  owns, up to 16 in total. A line has one owner. See `maxrtos_irq_wait()`.
+
 A partition's processes share one MPU region, a power-of-two block, so they are
 not isolated from each other.
 

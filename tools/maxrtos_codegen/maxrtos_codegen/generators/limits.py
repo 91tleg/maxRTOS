@@ -23,6 +23,7 @@ def limit_definitions(limits: Limits) -> list[tuple[str, int]]:
         ("MAXRTOS_MAX_BUFFERS", limits.max_buffers),
         ("MAXRTOS_MAX_QUEUE_PORTS", limits.max_queue_ports),
         ("MAXRTOS_MAX_SAMPLING_PORTS", limits.max_sampling_ports),
+        ("MAXRTOS_MAX_IRQ_LINES", limits.max_irq_lines),
     ]
     return [(name, value) for name, value in pairs if value is not None]
 
@@ -46,5 +47,8 @@ def limit_minimums(limits: Limits) -> list[tuple[str, int]]:
 
     if limits.max_sampling_ports is not None:
         minimums.append(("MAXRTOS_MAX_SAMPLING_PORTS", limits.max_sampling_ports))
+
+    if limits.max_irq_lines is not None:
+        minimums.append(("MAXRTOS_MAX_IRQ_LINES", limits.max_irq_lines))
 
     return minimums

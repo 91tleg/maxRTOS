@@ -13,6 +13,7 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
+#include "maxrtos/arch/cortex_m7/irq.h"
 #include "maxrtos/arch/cortex_m7/systick.h"
 #include "maxrtos/arch/cortex_m7/port.h"
 
@@ -41,6 +42,8 @@ static void maxrtos_arch_start_scheduler(
     {
         MAXRTOS_PORT_HALT();
     }
+
+    maxrtos_arch_irq_init();
 
     maxrtos_arch_start_first_process( first_pcb );
 }

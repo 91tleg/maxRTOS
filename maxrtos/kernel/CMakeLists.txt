@@ -18,6 +18,7 @@ add_library(maxrtos_kernel STATIC
     src/start_scheduler.c
     src/fifo.c
     src/waitlist.c
+    src/irq.c
 )
 
 target_include_directories(maxrtos_kernel

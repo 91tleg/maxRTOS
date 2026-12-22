@@ -65,6 +65,7 @@ def _partitions_with_access_enum(
                 mpu_executable=partition.mpu_executable,
                 stack_region=partition.stack_region,
                 processes=partition.processes,
+                interrupts=partition.interrupts,
                 system=( partition.type == "system" ),
                 health=[
                     SimpleNamespace(

@@ -127,6 +127,7 @@ add_emu_test(process_trap        test_process_trap.c        module.json)
 set_source_files_properties(
     test_fpu_context.c test_fpu_more.c test_fpu_startup.c test_stack_integrity.c
     test_stack_halt.c test_stack_slot.c test_stack_lazy.c test_fpu_yield.c
+    test_irq.c
     PROPERTIES
     COMPILE_OPTIONS "-mfpu=fpv5-d16;-mfloat-abi=softfp;-fno-lto")
 add_emu_test(fpu_context         test_fpu_context.c         module_fpu.json)
@@ -137,4 +138,5 @@ add_emu_test(stack_integrity     test_stack_integrity.c     module_fpu.json)
 add_emu_test(stack_halt          test_stack_halt.c          module_halt.json)
 add_emu_test(stack_slot          test_stack_slot.c          module_fpu.json)
 add_emu_test(stack_lazy          test_stack_lazy.c          module_fpu.json)
+add_emu_test(irq                 test_irq.c                 module_irq.json)
 add_emu_test(fatal_hook          test_fatal_hook.c          module.json)

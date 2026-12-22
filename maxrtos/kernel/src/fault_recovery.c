@@ -9,6 +9,7 @@
 #include "maxrtos/config.h"
 #include "maxrtos/kernel/fault_recovery.h"
 #include "maxrtos/kernel/ipc_block.h"
+#include "maxrtos/kernel/irq.h"
 #include "maxrtos/kernel/process.h"
 #include "maxrtos/kernel/mutex.h"
 #include "maxrtos/kernel/partition.h"
@@ -29,6 +30,7 @@ static maxrtos_status_t maxrtos_fault_recovery_restart(
 
     /* Its peers must not stay locked out. */
     maxrtos_kernel_mutex_release_all( table, id );
+    maxrtos_kernel_irq_release_process( id );
 
     if( pcb == NULL )
     {
@@ -99,6 +101,7 @@ static void maxrtos_fault_recovery_halt(
     maxrtos_partition_id_t partition_id )
 {
     table->halted[ partition_id ] = true;
+    maxrtos_kernel_irq_release_partition( partition_id );
 
     /* A waiter left on a port would still take or deliver a message. */
     for( maxrtos_process_id_t id = 0U;

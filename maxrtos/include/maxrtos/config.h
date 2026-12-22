@@ -112,4 +112,11 @@
 #define MAXRTOS_WAITLIST_MAX ( 8U )
 #endif /* MAXRTOS_WAITLIST_MAX */
 
+/**
+ * @brief Maximum number of interrupt lines owned by partitions.
+ */
+#ifndef MAXRTOS_MAX_IRQ_LINES
+#define MAXRTOS_MAX_IRQ_LINES ( 16U )
+#endif /* MAXRTOS_MAX_IRQ_LINES */
+
 #endif /* MAXRTOS_CONFIG_H */
