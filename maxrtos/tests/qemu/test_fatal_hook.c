@@ -1,12 +1,13 @@
 /**
  * @file test_fatal_hook.c
  * @brief A fault no process can be blamed for ends in the
- *        application's maxrtos_arch_fatal().
+ *        application's maxrtos_fatal().
  *
  * The poll function causes it with a BKPT in the SysTick handler.
  */
 
 #include "harness.h"
+#include "maxrtos/fatal.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 
 enum
@@ -34,7 +35,7 @@ static void application_main( void * arg )
 }
 
 /* Replaces the kernel's weak definition. */
-void maxrtos_arch_fatal( void )
+void maxrtos_fatal( void )
 {
     EMU_RES[ C_FATAL_CALLS ]++;
 

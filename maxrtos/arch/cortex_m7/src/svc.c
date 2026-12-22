@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "maxrtos/fatal.h"
 #include "maxrtos/arch/cortex_m7/svc.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
@@ -42,8 +43,6 @@ _Static_assert(
 
 /* r0-r3, r12, lr, pc and xPSR. */
 #define MAXRTOS_SVC_FRAME_BYTES ( 32U )
-
-static void maxrtos_arch_svc_invalid( void );
 
 static maxrtos_time_t maxrtos_arch_svc_time_arg(
     uint32_t low,
@@ -144,7 +143,7 @@ void maxrtos_arch_svc_dispatch(
 {
     if( stacked_args == NULL )
     {
-        maxrtos_arch_svc_invalid();
+        maxrtos_fatal();
     }
 
     switch( ( maxrtos_svc_number_t ) svc_number )
@@ -277,11 +276,6 @@ void maxrtos_arch_svc_dispatch(
     }
 }
 
-static void maxrtos_arch_svc_invalid( void )
-{
-    maxrtos_arch_fatal();
-}
-
 /* SVC_Handler usually switches on a yield itself (maxrtos_arch_yield()). This
  * is for a caller it could not, whose context PendSV will check. */
 static void maxrtos_arch_svc_yield( uint32_t * stacked_args )
@@ -328,7 +322,7 @@ static void maxrtos_arch_svc_finish_wait(
 
         if( next_pcb == NULL )
         {
-            maxrtos_arch_svc_invalid();
+            maxrtos_fatal();
         }
 
         maxrtos_arch_set_next_pcb( next_pcb );

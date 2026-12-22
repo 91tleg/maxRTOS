@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "maxrtos/fatal.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
@@ -217,6 +218,6 @@ void HardFault_Handler( void )
     }
     else
     {
-        maxrtos_arch_fatal();
+        maxrtos_fatal();
     }
 }

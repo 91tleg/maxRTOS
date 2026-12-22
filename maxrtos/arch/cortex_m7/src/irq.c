@@ -11,6 +11,7 @@
 #include "maxrtos/arch/cortex_m7/context_switch.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/port.h"
+#include "maxrtos/kernel/assert.h"
 #include "maxrtos/kernel/irq.h"
 #include "maxrtos/kernel/tick.h"
 
@@ -88,8 +89,9 @@ static void maxrtos_arch_irq_preempt(
         maxrtos_process_control_block_t * const next_pcb =
             maxrtos_process_get( next_id );
 
-        if( ( next_pcb != NULL ) &&
-            ( next_pcb != maxrtos_arch_get_next_pcb() ) )
+        MAXRTOS_ASSERT( next_pcb != NULL );
+
+        if( next_pcb != maxrtos_arch_get_next_pcb() )
         {
             maxrtos_arch_set_next_pcb( next_pcb );
             maxrtos_arch_request_context_switch();

@@ -116,6 +116,6 @@ PendSV_Handler:
     .type maxrtos_mpu_configure_failed, %function
     .thumb_func
 maxrtos_mpu_configure_failed:
-    bl      maxrtos_arch_fatal
+    bl      maxrtos_fatal
     b       maxrtos_mpu_configure_failed
     .size maxrtos_mpu_configure_failed, . - maxrtos_mpu_configure_failed
