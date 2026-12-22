@@ -13,14 +13,6 @@
 #include "maxrtos/kernel/process.h"
 
 /**
- * @brief Called when the kernel cannot continue. Must not return.
- *
- * The default halts. It is weak: override it to log and reset. It runs in the
- * fault exception, so it must not block.
- */
-void maxrtos_arch_fatal( void );
-
-/**
  * @brief Enable the fault exceptions and divide-by-zero trapping, before the
  *        scheduler starts.
  */

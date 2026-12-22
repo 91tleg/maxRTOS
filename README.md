@@ -79,7 +79,7 @@ openocd -f interface/stlink.cfg -f target/stm32h7x.cfg \
 
 See [the demo](demo/nucleo_h753zi) for a complete example.
 
-On a fault it cannot recover from, the kernel calls `maxrtos_arch_fatal()`,
+On a fault it cannot recover from, the kernel calls `maxrtos_fatal()`,
 which halts. Define your own to log or reset.
 
 ## Floating point

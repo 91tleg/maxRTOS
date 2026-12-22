@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "maxrtos/compiler.h"
 #include "maxrtos/kernel/partition.h"
 #include "maxrtos/kernel/dispatch.h"
 #include "maxrtos/kernel/process.h"
@@ -111,7 +112,7 @@ maxrtos_status_t maxrtos_partition_dispatch(
 }
 
 /* Out of line, to keep the common case short. */
-__attribute__( ( noinline ) ) static void yield_to_higher(
+MAXRTOS_NOINLINE static void yield_to_higher(
     maxrtos_scheduler_context_t * ctx,
     uint32_t priority,
     maxrtos_process_control_block_t const * current )

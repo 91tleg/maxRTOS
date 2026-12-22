@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "maxrtos/fatal.h"
 #include "maxrtos/arch/cortex_m7/fault_handlers.h"
 #include "maxrtos/arch/cortex_m7/idle.h"
 #include "maxrtos/arch/cortex_m7/irq.h"
@@ -16,7 +17,7 @@
 static maxrtos_health_monitor_t const * s_hm = NULL;
 static maxrtos_partition_table_t * s_table = NULL;
 
-__attribute__( ( weak ) ) void maxrtos_arch_fatal( void )
+__attribute__( ( weak ) ) void maxrtos_fatal( void )
 {
     MAXRTOS_PORT_HALT();
 }
@@ -46,7 +47,7 @@ void maxrtos_arch_handle_process_fault(
 
     if( ( s_hm == NULL ) || ( s_table == NULL ) || ( faulting_pcb == NULL ) )
     {
-        maxrtos_arch_fatal();
+        maxrtos_fatal();
     }
 
     current_pcb = maxrtos_arch_get_current_pcb();
@@ -61,7 +62,7 @@ void maxrtos_arch_handle_process_fault(
 
     if( status != MAXRTOS_OK )
     {
-        maxrtos_arch_fatal();
+        maxrtos_fatal();
     }
 
     /* Recovery may have disarmed lines. */
@@ -81,7 +82,7 @@ void maxrtos_arch_handle_process_fault(
 
             if( status != MAXRTOS_OK )
             {
-                maxrtos_arch_fatal();
+                maxrtos_fatal();
             }
 
             if( faulting_pcb == current_pcb )
@@ -104,14 +105,14 @@ void maxrtos_arch_handle_process_fault(
 
                     if( status != MAXRTOS_OK )
                     {
-                        maxrtos_arch_fatal();
+                        maxrtos_fatal();
                     }
 
                     next_pcb = maxrtos_process_get( next_id );
 
                     if( next_pcb == NULL )
                     {
-                        maxrtos_arch_fatal();
+                        maxrtos_fatal();
                     }
 
                     /* Clear current so PendSV does not save over the fresh
@@ -143,7 +144,7 @@ void maxrtos_arch_handle_process_fault(
 
         default:
         {
-            maxrtos_arch_fatal();
+            maxrtos_fatal();
             break;
         }
     }
@@ -172,7 +173,7 @@ void maxrtos_arch_context_invalid( void )
     if( maxrtos_arch_get_current_pcb() != NULL )
     {
         /* There is no valid context to resume. */
-        maxrtos_arch_fatal();
+        maxrtos_fatal();
     }
 
     /* If PendSV was switching partitions, still do that, so the faulting
