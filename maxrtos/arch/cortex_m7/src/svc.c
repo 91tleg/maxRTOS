@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "maxrtos/compiler.h"
 #include "maxrtos/fatal.h"
 #include "maxrtos/arch/cortex_m7/svc.h"
 #include "maxrtos/arch/cortex_m7/context_switch.h"
@@ -32,10 +33,7 @@
 /* With link-time optimization the handlers are otherwise folded into
  * maxrtos_arch_svc_dispatch(), and every call, including the short yield, pays
  * for the larger register save and stack frame. */
-#define MAXRTOS_SVC_NOINLINE __attribute__( ( noinline ) )
-
-/* For the handoff paths: inline everything they call. */
-#define MAXRTOS_SVC_FLATTEN __attribute__( ( flatten ) )
+/* The handoff paths are MAXRTOS_FLATTEN: everything they call is inlined. */
 
 _Static_assert(
     ( uint32_t ) MAXRTOS_SVC_YIELD == 0U,
@@ -55,58 +53,58 @@ static maxrtos_time_t maxrtos_arch_svc_time_arg(
 
 static void maxrtos_arch_svc_yield( uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_send(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_queue_send(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_receive(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_queue_receive(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_queue_count(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_queue_count(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_periodic_wait(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_periodic_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_mutex_lock(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_mutex_lock(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_mutex_unlock(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_mutex_unlock(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_wait(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_semaphore_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_signal(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_semaphore_signal(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_semaphore_status(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_semaphore_status(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_send(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_buffer_send(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_receive(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_buffer_receive(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_buffer_status(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_buffer_status(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_timed_wait(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_timed_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_time_get(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_time_get(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_write(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_sampling_write(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_sampling_read(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_sampling_read(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_irq_wait(
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_irq_wait(
     uint32_t * stacked_args );
 
-MAXRTOS_SVC_NOINLINE static void maxrtos_arch_svc_preempt_check( void );
+MAXRTOS_NOINLINE static void maxrtos_arch_svc_preempt_check( void );
 
 bool maxrtos_arch_svc_frame_ok( uint32_t const * frame )
 {
@@ -334,7 +332,7 @@ static void maxrtos_arch_svc_finish_wait(
     }
 }
 
-MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_queue_send(
+MAXRTOS_FLATTEN static void maxrtos_arch_svc_queue_send(
     uint32_t * stacked_args )
 {
     maxrtos_queue_port_id_t port_id;
@@ -495,7 +493,7 @@ static void maxrtos_arch_svc_timed_wait( uint32_t * stacked_args )
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
-MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_preempt_check( void )
+MAXRTOS_FLATTEN static void maxrtos_arch_svc_preempt_check( void )
 {
     maxrtos_process_control_block_t const * caller;
     maxrtos_partition_table_t * table;
@@ -633,7 +631,7 @@ static void maxrtos_arch_svc_mutex_lock( uint32_t * stacked_args )
     maxrtos_arch_svc_finish_wait( stacked_args, status, next_id );
 }
 
-MAXRTOS_SVC_FLATTEN static void maxrtos_arch_svc_mutex_unlock(
+MAXRTOS_FLATTEN static void maxrtos_arch_svc_mutex_unlock(
     uint32_t * stacked_args )
 {
     maxrtos_process_control_block_t const * current_pcb;
